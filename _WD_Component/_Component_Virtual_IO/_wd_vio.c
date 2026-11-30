@@ -152,7 +152,7 @@ static int32_t vio_power_control(wd_power_state_t state) {
     return (WD_CODE_OK);
 }
 
-static void vio_set(uint32_t io, uint32_t arg) {
+static void vio_set_io(uint32_t io, uint32_t arg) {
     switch (io) {
 #if (RTE_CONFIG_SOFTWARE_TYPE != RTE_SOFTWARE_TYPE_BOOTLOADER)
     case WD_VIO_SHDN: {
@@ -331,6 +331,23 @@ static void vio_set(uint32_t io, uint32_t arg) {
     default:
         break;
     }
+}
+
+/**
+ * @brief  Application hook : called after wd_drv_vio.Set() changed an output (2.1.0, request #9).
+ *         io  : WD_VIO_SHDN, WD_VIO_MUX, WD_VIO_LED_xxx, WD_VIO_FAN, WD_VIO_VAC_AMP, WD_VIO_MUX_SEL
+ *         arg : the value given to Set() (WD_VIO_SHDN_ON, WD_VIO_MUX_1, ...)
+ *         Runs in the context of the caller of Set() (threads, LED timer) : keep it short, no blocking.
+ *         Default : nothing.
+ */
+__WEAK void wd_vio_output_hook(uint32_t io, uint32_t arg) {
+    UNUSED(io);
+    UNUSED(arg);
+}
+
+static void vio_set(uint32_t io, uint32_t arg) {
+    vio_set_io(io, arg);
+    wd_vio_output_hook(io, arg);
 }
 
 static uint32_t vio_get(uint32_t io) {

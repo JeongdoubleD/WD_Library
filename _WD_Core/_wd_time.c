@@ -174,6 +174,14 @@ uint32_t wd_time_sub_second_sec;
 uint32_t wd_time_sub_second_clk;
 uint32_t wd_time_sub_second_log;
 
+#if !(RTE_PLATFORM_TIME_RTC)
+/* RTE_PLATFORM_TIME_RTC 0 : calendar from a software seconds counter (2.1.0, request #10).
+ * Advanced only in the OS tick interrupt (single writer, 32-bit = atomic read), starts at 0 after reset
+ * (like a RTC without backup power) : the application sets the time with wd_time_write(). */
+static volatile uint32_t s_soft_seconds = 0;
+static volatile clock_t s_soft_second_ms = 0;
+#endif
+
 void wd_time_time_to_tm(time_t time, struct tm *tm) {
 #if 1
     struct tm *ptm;
@@ -241,6 +249,7 @@ void wd_time_tm_to_time(struct tm *tm, time_t *time) {
 }
 
 void wd_time_config(void) {
+#if (RTE_PLATFORM_TIME_RTC)
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
     RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
 
@@ -328,6 +337,11 @@ void wd_time_config(void) {
     HAL_RTCEx_BKUPWrite(RTE_PLATFORM_TIME_RTC_HANDLE, RTC_BKP_DR0, 0x12345678);
     HAL_RTCEx_BKUPWrite(RTE_PLATFORM_TIME_RTC_HANDLE, RTC_BKP_DR1, 0x90ABCDEF);
     HAL_RTCEx_DeactivateTimeStamp(RTE_PLATFORM_TIME_RTC_HANDLE);
+#else /* software clock (RTE_PLATFORM_TIME_RTC 0) */
+    s_soft_seconds = 0;
+    s_soft_second_ms = wd_time_clock_ms;
+    wd_time_rtc_init_hook(); /* time is not valid : same event as a (re)initialized RTC */
+#endif
 }
 
 /***************************************************************************/ /**
@@ -335,6 +349,7 @@ void wd_time_config(void) {
  * \return          true = RTC 업데이트 성공(RTC_Time을 사용하면 RTC 인터럽트에서 1초 플래그 역활, subsecond 변경은 무시함)
  ******************************************************************************/
 int32_t wd_time_read(time_t *time) {
+#if (RTE_PLATFORM_TIME_RTC)
     time_t rtc_time;
     struct tm date_time = {
         0,
@@ -368,6 +383,19 @@ int32_t wd_time_read(time_t *time) {
         return (WD_CODE_PROCESSED);
     }
     return (WD_CODE_NOP);
+#else /* software clock (RTE_PLATFORM_TIME_RTC 0) */
+    const time_t now = (time_t)s_soft_seconds;
+
+    if (*time != now) {
+        *time = now;
+
+        if (time == &wd_time_time) {
+            wd_time_time_to_tm(now, &wd_time_time_tm);
+        }
+        return (WD_CODE_PROCESSED);
+    }
+    return (WD_CODE_NOP);
+#endif
 }
 
 
@@ -375,6 +403,7 @@ int32_t wd_time_read(time_t *time) {
  * \return          milisecond
  ******************************************************************************/
 void wd_time_read_sub_handler(void) {
+#if (RTE_PLATFORM_TIME_RTC)
     if (!wd_time_sub_second_busy) {
         if (wd_time_sub_second_flag) {
             if ((LL_RTC_TIME_GetSubSecond(RTC) != 0) && !wd_time_sub_second_calc) {
@@ -395,6 +424,17 @@ void wd_time_read_sub_handler(void) {
 
         (void)((RTE_PLATFORM_TIME_RTC_HANDLE)->Instance->DR);
     }
+#else /* software clock (RTE_PLATFORM_TIME_RTC 0) */
+    /* only the OS tick interrupt advances the clock (the console calls this function too) */
+    if (WD_CORE_IS_IRQ_MODE()) {
+        if ((clock_t)(wd_time_clock_ms - s_soft_second_ms) >= (clock_t)1000) {
+            s_soft_second_ms += (clock_t)1000;
+            s_soft_seconds++;
+            wd_time_sub_second_clk = DWT->CYCCNT;
+            wd_time_rtc_second_hook();
+        }
+    }
+#endif
 }
 
 time_t wd_time_read_sub_second(void) {
@@ -420,6 +460,7 @@ time_t wd_time_read_sub_second(void) {
  * \param     [in]  time      현재 시간(초)
  ******************************************************************************/
 void wd_time_write(time_t time) {
+#if (RTE_PLATFORM_TIME_RTC)
     time_t rtc_time;
     struct tm date_time = {
         0,
@@ -494,6 +535,16 @@ void wd_time_write(time_t time) {
 
     wd_time_time_tm = date_time;
     wd_time_tm_to_time(&wd_time_time_tm, &wd_time_time);
+#else /* software clock (RTE_PLATFORM_TIME_RTC 0) */
+    if (!(time != 0)) {
+        return;
+    }
+    s_soft_seconds = (uint32_t)time;
+    s_soft_second_ms = wd_time_clock_ms;
+    wd_time_sub_second_clk = DWT->CYCCNT;
+    wd_time_time = time;
+    wd_time_time_to_tm(wd_time_time, &wd_time_time_tm);
+#endif
 }
 
 /*

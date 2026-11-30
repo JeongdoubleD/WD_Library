@@ -64,6 +64,9 @@
 #ifndef RTE_PLATFORM_TIME
 #define RTE_PLATFORM_TIME 1
 #endif
+#ifndef RTE_PLATFORM_TIME_RTC /* 0 : no RTC - calendar = software seconds counter, lost at reset (2.1.0) */
+#define RTE_PLATFORM_TIME_RTC 1
+#endif
 #ifndef RTE_PLATFORM_GPIO
 #define RTE_PLATFORM_GPIO 1
 #endif
@@ -96,7 +99,9 @@
 #include "stm32h7xx_ll_pwr.h"
 #include "stm32h7xx_ll_system.h"
 #include "stm32h7xx_ll_exti.h"
+#if (RTE_PLATFORM_TIME_RTC)
 #include "stm32h7xx_ll_rtc.h"
+#endif
 #if (USE_FULL_ASSERT)
 #include "stm32_assert.h"
 #endif

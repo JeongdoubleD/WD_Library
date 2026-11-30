@@ -588,6 +588,14 @@ static void print_ipv6_addr(uint8_t *name, uint8_t *ip6addr) {
                   ((uint16_t)ip6addr[14] << 8) | ((uint16_t)ip6addr[15]));
 }
 
+/* true when the W6100 already holds the configured network information (read back into *info).
+ * Used by the boot probe (KEEP_CONFIG) : a mismatch there is normal (W6100 not configured yet) and is
+ * not an error (2.1.0 : before, the probe printed "Net Info Error"). */
+static bool net_info_configured(wiz_NetInfo *info) {
+    wizchip_getnetinfo(info);
+    return (memcmp(&Driver_Ethernet_Module_Net_Info, info, WD_FIELD_OFFSET(wiz_NetInfo, lla, mac)) == 0);
+}
+
 static int32_t print_network_information(wiz_NetInfo *info) {
     int32_t ret = WD_CODE_OK;
 
@@ -1224,9 +1232,11 @@ static int32_t LOCAL_PREFIX(Register)(wd_network_port_t *port) {
             }
 
             if (!s_config_skip) {
-                if (print_network_information(&driver_ethernet_module_net_info) != WD_CODE_OK) {
+                if (!net_info_configured(&driver_ethernet_module_net_info)) {
+                    WD_PRINT_INFO(WD_MSG_INFO_CRLF, "W6100 not configured yet : initialize");
                     wd_eth_driver_ethernet_module.Initialize(WDIF_ARG_RESET);
                 } else {
+                    (void)print_network_information(&driver_ethernet_module_net_info);
                     s_config_skip = true;
                     WD_LOG_NOTICE("Ethernet Already Configured !!!");
                 }

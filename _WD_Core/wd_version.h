@@ -14,12 +14,12 @@
 #define WD_CORE_WD_VERSION_H
 
 #define WD_LIB_VERSION_MAJOR 2
-#define WD_LIB_VERSION_MINOR 0
-#define WD_LIB_VERSION_PATCH 1
+#define WD_LIB_VERSION_MINOR 1
+#define WD_LIB_VERSION_PATCH 0
 
 #define WD_LIB_VERSION \
     ((WD_LIB_VERSION_MAJOR << 16) | (WD_LIB_VERSION_MINOR << 8) | (WD_LIB_VERSION_PATCH))
-#define WD_LIB_VERSION_STRING "2.0.1"
+#define WD_LIB_VERSION_STRING "2.1.0"
 
 /* Usage in project : #if (WD_LIB_VERSION < WD_LIB_VERSION_CHECK(1,1,0)) #error "WD Library >= 1.1.0 required" #endif */
 #define WD_LIB_VERSION_CHECK(major, minor, patch) (((major) << 16) | ((minor) << 8) | (patch))

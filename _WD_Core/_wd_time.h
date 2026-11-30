@@ -18,8 +18,10 @@ extern "C" {
 #include "wd_core.h"
 
 /* board HAL mapping : default CubeMX names, override in wd_board.h */
+#if (RTE_PLATFORM_TIME_RTC)
 #ifndef RTE_PLATFORM_TIME_RTC_HANDLE
 #define RTE_PLATFORM_TIME_RTC_HANDLE (&hrtc)
+#endif
 #endif
 
 
