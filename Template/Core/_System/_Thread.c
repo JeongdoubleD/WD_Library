@@ -394,7 +394,7 @@ const osThreadAttr_t Thread_API_Main_Attr = {.name = "Main",
 #define WD_CONF_FW_ACTIVATE_DELAY_MS 500U
 #endif
 static bool s_fw_activate_pending = false;
-static uint32_t s_fw_activate_stamp_us = 0;
+static clock_t s_fw_activate_stamp_ms = 0;
 #endif
 
 static void API_Main_Process(void) // ★   Bookmark #001 API_Main_Process
@@ -403,12 +403,12 @@ static void API_Main_Process(void) // ★   Bookmark #001 API_Main_Process
     if (wd_reg_system->EVT_Firmware_System_Update) {
         wd_reg_system->EVT_Firmware_System_Update = false;
         s_fw_activate_pending = true;
-        s_fw_activate_stamp_us = (uint32_t)wd_time_get_us();
+        s_fw_activate_stamp_ms = wd_time_get_ms();
     }
 
     if (s_fw_activate_pending &&
-        (((uint32_t)wd_time_get_us() - s_fw_activate_stamp_us) >=
-         (uint32_t)(WD_CONF_FW_ACTIVATE_DELAY_MS * 1000U))) {
+        ((clock_t)(wd_time_get_ms() - s_fw_activate_stamp_ms) >=
+         (clock_t)WD_CONF_FW_ACTIVATE_DELAY_MS)) {
         wd_mmu_multi_object_t object = {
             .Mask = WD_MMU_OBJECT_ALL,
             .Object_Size = 1, //2, //3,

@@ -89,6 +89,7 @@
 #define RTE_PLATFORM_PRINT_SERIAL 1
 #define RTE_PLATFORM_PRINT_TELNET 1 // Telnet console back-end (_Component_Ethernet/_wd_eth_telnet)
 #define RTE_PLATFORM_FFT          1
+#define RTE_PLATFORM_TIME_RTC     1 // 0 : no RTC (CubeMX without RTC) - calendar = software seconds counter, lost at reset
 
 /***************************************************************************************************************************************************************
  **********  Drivers

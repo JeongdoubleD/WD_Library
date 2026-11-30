@@ -91,7 +91,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
                      wd_config.h / wd_board.h / wd_memory_map.h  (프로젝트 제공)
 ```
 
-- **코어(`_WD_Core`)는 코어 밖을 참조하지 않는다.** 코어만 단독 컴파일 가능 (외부 의존 : HAL 핸들 `hrtc`, `htim7` + HAL/RTOS/libc)
+- **코어(`_WD_Core`)는 코어 밖을 참조하지 않는다.** 코어만 단독 컴파일 가능 (외부 의존 : HAL 핸들 `hrtc`(`RTE_PLATFORM_TIME_RTC 0` 이면 불필요), `htim7` + HAL/RTOS/libc)
 - 콘솔 출력·입력은 코어에 **등록**한다 : `wd_print_register_output()`, `wd_print_register_input()`
   (UART : `wd_print_hal_init_app_uart()` 이 UART1 등록, Telnet : `wd_eth_telnet_initialize()` 가 등록). 등록 전 출력은 버려진다.
 - 라이브러리 소스는 `#include "wd.h"` 하나만 사용한다. (`wd.h`가 RTE_xxx 설정에 따라 필요한 헤더를 순서대로 포함)
@@ -109,6 +109,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | `_wd_print.h` (core) | `wd_print_register_output(putc)`, `wd_print_register_input(getc)` | 콘솔 출력·입력 장치 등록 (UART, Telnet, RTT 등) |
 | Template `_Thread.c` | `App_Initialize()`, `App_Process(timer)` (weak) | App 스레드 초기화/주기 처리 |
 | `_wd_net.h` | `wd_net_register_user_protocol(&proto)` | Ethernet/CAN 공통 사용자 프로토콜 파서/초기화 등록 (`WD_PROTOCOL_TYPE_USER`) |
+| `_wd_vio.h` | `wd_vio_output_hook(io, arg)` (weak) | `wd_drv_vio.Set()` 로 출력이 바뀐 뒤 호출 (SHDN / MUX 등 제품 상태 갱신) |
 | `_wd_eth.h` | `wd_eth_user_net_info(net_info, &port_app, &port_dbg)` (weak) | IP/MAC/포트를 NVM 등에서 공급 (미구현 시 `RTE_NETWORK_xxx` 기본값) |
 | `_wd_mmu.h` | `wd_mmu_attach(object, &bd_instance)` | MMU 메모리 객체(ROM / NVM_FLASH / NVM_SERIAL_EEPROM) ↔ 블록 디바이스 연결. 블록 디바이스 Initialize 직후 호출 (Template `_main.c`). 연결하지 않은 범위는 MMU 오류 |
 | `_wd_mmu.h` | `wd_mmu_user_write_map(dst, &src, &num, job, &arg)` (weak) | RAM 상의 앱 데이터 → NVM 저장 위치 매핑 (`wd_mmu_write`) |
@@ -124,7 +125,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 
 | 모듈 | 폴더 | 의존 모듈 | 필요한 HAL 핸들 | 비고 |
 |---|---|---|---|---|
-| **core** | `_WD_Core` | - | `hrtc`, `htim7` (`RTE_PLATFORM_TIME_RTC_HANDLE`, `RTE_PLATFORM_TIME_HANDLE`) | 필수 |
+| **core** | `_WD_Core` | - | `hrtc`, `htim7` (`RTE_PLATFORM_TIME_RTC_HANDLE`, `RTE_PLATFORM_TIME_HANDLE`) | 필수. RTC 없는 보드는 `RTE_PLATFORM_TIME_RTC 0` (`hrtc` 불필요) |
 | softspi | `_WD_Drivers/_Driver_Soft_SPI` | - | - | GPIO 비트뱅 SPI |
 | softi2c | `_WD_Drivers/_Driver_Soft_I2C` | - | - | GPIO 비트뱅 I2C |
 | gpiofunc | `_WD_Drivers/_Driver_Gpio` | - | - | |

@@ -165,6 +165,9 @@ typedef struct {
 
 extern wd_vio_driver_vio_t wd_drv_vio;
 
+/* application hook after an output change (weak, default : nothing) - 2.1.0 */
+void wd_vio_output_hook(uint32_t io, uint32_t arg);
+
 #endif
 
 #endif /* WD_COMPONENT_WD_VIO_H */

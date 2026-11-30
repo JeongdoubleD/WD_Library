@@ -25,7 +25,9 @@
 #include "fdcan.h"
 #include "usart.h"
 #include "quadspi.h"
+#if !defined(RTE_PLATFORM_TIME_RTC) || (RTE_PLATFORM_TIME_RTC)
 #include "rtc.h"
+#endif
 #include "spi.h"
 #include "tim.h"
 #include "gpio.h"

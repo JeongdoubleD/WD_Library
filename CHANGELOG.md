@@ -2,6 +2,36 @@
 
 형식 : [Added] 추가 / [Changed] 변경 / [Fixed] 버그 수정 / [Removed] 제거 / [Config] 프로젝트 설정 파일 영향
 
+## [2.1.0] - 2026-11-30
+
+기능 추가 (기존 프로젝트는 수정 없이 빌드된다). 괄호의 번호는 개선 요청 번호.
+
+### Added
+- `wd_vio_output_hook(io, arg)` (weak, `_wd_vio.h`) : `wd_drv_vio.Set()` 로 출력(SHDN, MUX, LED, FAN ...)이 바뀐 뒤 호출 (#9).
+  기본 구현은 아무것도 하지 않는다. `Set()` 을 부른 문맥(스레드, LED 타이머)에서 실행되므로 짧게 처리
+- `RTE_PLATFORM_TIME_RTC` (기본 1) : 0 이면 RTC 를 쓰지 않는다 (#10). CubeMX 에서 RTC 를 뺀 프로젝트(부트로더 등)용
+  - `hrtc` / `HAL_RTC_*` / `stm32h7xx_ll_rtc.h` / `rtc.h` 가 필요 없다
+  - 시각은 OS tick 으로 세는 소프트웨어 초 카운터. 리셋 후 0 에서 시작 (백업 전원 없는 RTC 와 같음),
+    `wd_time_config()` 가 `wd_time_rtc_init_hook()` 을 불러 애플리케이션이 `wd_time_write()` 로 시각을 넣는다
+  - 1초 tick(`wd_time_rtc_second_hook()` → `wd_reg_timer->Sec / Min / Hour ...`)은 그대로 동작
+- `_Tools/wd_config_matrix.sh` 변형 `no_rtc`
+
+### Fixed
+- Ethernet : 부팅 시 `Net Info Error !!!` 출력 (KEEP_CONFIG 의 "이미 설정됨?" 검사가 설정 전 비교를 오류로 찍음).
+  검사는 조용히 비교하고, 설정되지 않았으면 `W6100 not configured yet : initialize` 를 정보로 출력. 동작은 같음
+
+### Config
+- `wd_config.h` : `#define RTE_PLATFORM_TIME_RTC 1` 추가 (템플릿·`Boards/STM32H743XI_Ref`). 없으면 1 로 동작
+- `wd_board.h` : `#include "rtc.h"` 를 `RTE_PLATFORM_TIME_RTC` 일 때만 (템플릿·`Boards/STM32H743XI_Ref`).
+  프로젝트의 `wd_board.h` 는 RTC 를 끌 때만 같은 조건을 넣으면 된다
+
+### Template (`Template/Core/_System/`, subtree 로 들어오지 않음 - 각 프로젝트가 직접 옮김)
+- `_Thread.c` FOTA ACTIVATE 지연 (2.0.1 #2) 수정 : 시간 비교를 `wd_time_get_us()` 에서 `wd_time_get_ms()` 로.
+  us 값은 약 8.9초(480 MHz)마다 0 으로 돌아가서, 그 사이에 걸리면 지연이 짧아질 수 있었다 (약 5% 확률, 2.0.1 이전 동작과 같음)
+  - 옮기는 방법 : `s_fw_activate_stamp_us` → `static clock_t s_fw_activate_stamp_ms`, 기록은 `wd_time_get_ms()`,
+    비교는 `(clock_t)(wd_time_get_ms() - s_fw_activate_stamp_ms) >= (clock_t)WD_CONF_FW_ACTIVATE_DELAY_MS`
+- `_main.c` : `MX_RTC_Init()` 을 `#if (RTE_PLATFORM_TIME_RTC)` 안으로 (RTC 를 끌 때만 필요)
+
 ## [2.0.1] - 2026-11-30
 
 버그 수정과 꺼진 모듈의 빌드 정리. 공개 API 는 그대로다. 괄호의 번호는 개선 요청 번호.

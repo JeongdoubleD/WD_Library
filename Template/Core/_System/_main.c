@@ -364,7 +364,9 @@ void Device_Initialization(void) /// ************************************ ■ De
     MX_FMC_Init();     //
     MX_GPIO_Init();    //
     MX_QUADSPI_Init(); //
+#if (RTE_PLATFORM_TIME_RTC)
     MX_RTC_Init();     //
+#endif
     MX_SPI1_Init();    //
     MX_SPI2_Init();    //
     MX_SPI3_Init();    //

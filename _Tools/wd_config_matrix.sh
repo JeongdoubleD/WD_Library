@@ -21,6 +21,7 @@ default             |
 no_print_serial     | RTE_PLATFORM_PRINT_SERIAL=0
 no_telnet           | RTE_PLATFORM_PRINT_TELNET=0
 no_fft              | RTE_PLATFORM_FFT=0
+no_rtc              | RTE_PLATFORM_TIME_RTC=0
 no_adc              | RTE_COMPONENT_ADC=0 RTE_COMPONENT_DDS=0
 adc_internal_only   | RTE_COMPONENT_ADC_AD4134=0 RTE_COMPONENT_DDS=0
 # legacy board (ADS127 / DDS without AD4134) : needs the previous board CubeMX project (htim1, TIM5, pins)
