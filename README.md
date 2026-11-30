@@ -163,7 +163,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 |---|---|
 | `_Tools/wd_build_check.sh -r <CubeMX 프로젝트> [-c <설정 폴더>] --strict --werror --headers --deps` | 전체 컴파일 경고 0, 헤더 단독·2회 include, 외부 심볼 목록 |
 | `_Tools/wd_module_check.sh -r <CubeMX 프로젝트>` | 4장 모듈별 단독 컴파일 + 숨은 의존 (nm) |
-| `_Tools/wd_config_matrix.sh -r <CubeMX 프로젝트> -j 8 --strict --werror` | RTE 스위치 조합별 빌드 (`!` 변형은 실패가 정상) |
+| `_Tools/wd_config_matrix.sh -r <CubeMX 프로젝트> -j 8 --strict --werror --headers` | RTE 스위치 조합별 빌드 + 헤더 단독 컴파일 (`!` 변형은 실패가 정상) |
 
 잘못된 RTE 조합(예 : AD4134 → DDS 필요, Firmware → MMU + 내부 Flash 필요)은 `wd_config_check.h` 가 `#error` 로 알린다.
 

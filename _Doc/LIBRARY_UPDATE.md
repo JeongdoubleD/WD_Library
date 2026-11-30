@@ -66,7 +66,7 @@ include 경로로 사용해 아래를 확인한다.
 1. 전체 컴파일 + 헤더 단독 컴파일 : `_Tools/wd_build_check.sh -r <참조> --strict --werror --headers --deps` → 에러 0, 헤더 실패 0
 2. 코어 단독 : `_Tools/wd_build_check.sh -r <참조> --core --headers --deps` → 외부 심볼은 `hrtc htim7` + HAL/libc 만
 3. 모듈 단독 : `_Tools/wd_module_check.sh -r <참조>` → 16개 모듈 OK, 숨은 의존 0 (README 4장 표와 manifest 일치)
-4. 설정 조합 : `_Tools/wd_config_matrix.sh -r <참조> -j 16 --strict --werror` → unexpected 0
+4. 설정 조합 : `_Tools/wd_config_matrix.sh -r <참조> -j 16 --strict --werror --headers` → unexpected 0
    (`!` 표시 변형은 실패가 정상 : COMPLIANCE.md 알려진 결함 또는 `wd_config_check.h` 음성 시험)
 5. 기준 프로젝트에 넣어 전체 링크 (ELF 생성) : RAM/Flash 사용량 변화 확인
 6. 동작 변경이 있으면 CHANGELOG "동작 변경" 에 기록하고 보드 시험

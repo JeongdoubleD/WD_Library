@@ -8,7 +8,9 @@
 #  test of wd_config_check.h (cfg_check_xxx). The check
 #  reports it as XFAIL, and as XPASS when it starts to build (then remove the '!').
 #
-#  usage : _Tools/wd_config_matrix.sh -r <ref_cubemx_project> [-c <config_dir>] [-o <out_dir>] [-j <jobs>] [--strict] [--werror] [variant ...]
+#  usage : _Tools/wd_config_matrix.sh -r <ref_cubemx_project> [-c <config_dir>] [-o <out_dir>] [-j <jobs>] [--strict] [--werror] [--headers] [variant ...]
+#    --headers : also compile every library header alone (twice) in each variant - a header of a switched-off
+#                module must still compile (2.0.1)
 #  toolchain : arm-none-eabi-gcc in PATH, or ARM_GCC_BIN=<dir>
 # =====================================================================================================
 set -u
@@ -46,7 +48,7 @@ mcp23017            | RTE_COMPONENT_IO_EXPANDER=1 RTE_COMPONENT_IO_EXPANDER_MCP2
 '
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REF=""; CFG="$ROOT/WD_Library/_WD_Config_Template"; OUT="$ROOT/_build_check/matrix"; JOBS=8; ONLY=""; STRICT=0; WERROR=0
+REF=""; CFG="$ROOT/WD_Library/_WD_Config_Template"; OUT="$ROOT/_build_check/matrix"; JOBS=8; ONLY=""; STRICT=0; WERROR=0; HEADERS=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -56,6 +58,7 @@ while [ $# -gt 0 ]; do
         -j) JOBS="$2"; shift 2 ;;
         --strict) STRICT=1; shift ;;
         --werror) WERROR=1; shift ;;
+        --headers) HEADERS=1; shift ;;
         *) ONLY="$ONLY $1"; shift ;;
     esac
 done
@@ -84,6 +87,7 @@ for d in Core/Inc Drivers/STM32H7xx_HAL_Driver/Inc Drivers/STM32H7xx_HAL_Driver/
     LIBINC="$LIBINC -isystem $REF/$d"
 done
 SOURCES="$(find "$ROOT/WD_Library" "$ROOT/Template/Core/_System" -name '*.c' ! -path '*_WD_Config_Template*')"
+HEADERS_LIST="$(find "$ROOT/WD_Library" "$ROOT/Template/Core/_System" -name '*.h' ! -path '*_WD_Config_Template*' ! -path '*_WD_Third_Party*')"
 
 rm -rf "$OUT"; mkdir -p "$OUT"
 total=0; bad=0
@@ -107,6 +111,13 @@ while IFS='|' read -r name switches; do
         echo "$SOURCES" | xargs -P "$JOBS" -I{} sh -c \
             'fl="$FLAGS_LIB"; case "$2" in *_WD_Third_Party*) case "$2" in */Port/*) ;; *) fl="$FLAGS_TP" ;; esac ;; esac; "$GCC" $fl -I"$1" '"$LIBINC"' -c "$2" -o "$3/$(basename "$2").o" 2>>"$3/$(basename "$2").log" || echo "$2" >> "$3/../fail.txt"' \
             _ "$dir/cfg" {} "$dir/obj"
+        if [ $HEADERS -eq 1 ]; then
+            mkdir -p "$dir/hdr"
+            echo "$HEADERS_LIST" | xargs -P "$JOBS" -I{} sh -c \
+                'b="$(basename "$2")"; printf "#include \"%s\"\n#include \"%s\"\n" "$b" "$b" > "$3/$b.c"; "$GCC" $FLAGS_LIB -I"$1" '"$LIBINC"' -fsyntax-only "$3/$b.c" 2>>"$3/$b.log" || echo "header:$b" >> "$3/../fail.txt"' \
+                _ "$dir/cfg" {} "$dir/hdr"
+            cat "$dir"/hdr/*.log >> "$dir/obj/zz_headers.log" 2>/dev/null; rm -rf "$dir/hdr"
+        fi
         cat "$dir"/obj/*.log > "$dir/build.log" 2>/dev/null; rm -f "$dir"/obj/*.log
         nfail=$( [ -f "$dir/fail.txt" ] && wc -l < "$dir/fail.txt" || echo 0 )
         nwarn=$(grep -c 'warning:' "$dir/build.log" || true)

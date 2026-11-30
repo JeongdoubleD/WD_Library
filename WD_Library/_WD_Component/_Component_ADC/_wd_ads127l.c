@@ -12,6 +12,8 @@
 
 #if 1 // 토글
 #if RTE_COMPONENT_ADC_ADS127
+#include "stm32h7xx_ll_tim.h" /* LL TIM / SPI : used only by this module (2.0.1, request #7) */
+#include "stm32h7xx_ll_spi.h"
 
 #define SPI_BAUDRATE_ADS127 24000000
 

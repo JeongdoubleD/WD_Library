@@ -89,6 +89,8 @@ int32_t wd_mmu_write(void *dst, void *src, uint32_t num);
 bool wd_mmu_user_write_map(void *dst, void **src, uint32_t *num, void *job[],
                            uint32_t *arg); /* application hook (weak) */
 int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object);
+/* writes every object selected by Mask; returns WD_CODE_OK, or the error code of the first object
+ * that failed (all selected objects are still attempted) */
 int32_t wd_mmu_write_multi(uint32_t arg, wd_mmu_multi_object_t *object);
 void wd_mmu_validation(void);
 

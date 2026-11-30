@@ -75,8 +75,15 @@
 #endif
 
 /* ----------------------------------------------------------------------------- MCU (STM32H7 LL) / CMSIS */
+/* CMSIS-DSP : the library itself does not need it. Default 1 keeps arm_math.h available to application
+ * code through wd.h; a project without CMSIS-DSP (e.g. a bootloader) sets WD_CONF_CMSIS_DSP 0 (2.0.1, request #7) */
+#ifndef WD_CONF_CMSIS_DSP
+#define WD_CONF_CMSIS_DSP 1
+#endif
+#if (WD_CONF_CMSIS_DSP)
 #include "arm_math.h"
 #include "arm_const_structs.h"
+#endif
 
 #include "stm32h7xx.h"
 #include "stm32h7xx_ll_cortex.h"
@@ -89,8 +96,6 @@
 #include "stm32h7xx_ll_pwr.h"
 #include "stm32h7xx_ll_system.h"
 #include "stm32h7xx_ll_exti.h"
-#include "stm32h7xx_ll_tim.h"
-#include "stm32h7xx_ll_spi.h"
 #include "stm32h7xx_ll_rtc.h"
 #if (USE_FULL_ASSERT)
 #include "stm32_assert.h"

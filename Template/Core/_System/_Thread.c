@@ -386,10 +386,29 @@ const osThreadAttr_t Thread_API_Main_Attr = {.name = "Main",
                                              .stack_size = sizeof(Thread_API_Main_stack_mem),
                                              .priority = osPriorityLow};
 
+#if (RTE_SERVICE_FIRMWARE) && (RTE_SERVICE_MMU)
+/* FOTA activate : the internal flash save blocks interrupts (about 1 s) and is followed by a reset.
+ * Wait this long after the event so the ACTIVATE response can leave the transmit queue first
+ * (WD Library 2.0.1, request #2). Override in wd_config.h. */
+#ifndef WD_CONF_FW_ACTIVATE_DELAY_MS
+#define WD_CONF_FW_ACTIVATE_DELAY_MS 500U
+#endif
+static bool s_fw_activate_pending = false;
+static uint32_t s_fw_activate_stamp_us = 0;
+#endif
+
 static void API_Main_Process(void) // ★   Bookmark #001 API_Main_Process
 {
 #if (RTE_SERVICE_FIRMWARE) && (RTE_SERVICE_MMU)
     if (wd_reg_system->EVT_Firmware_System_Update) {
+        wd_reg_system->EVT_Firmware_System_Update = false;
+        s_fw_activate_pending = true;
+        s_fw_activate_stamp_us = (uint32_t)wd_time_get_us();
+    }
+
+    if (s_fw_activate_pending &&
+        (((uint32_t)wd_time_get_us() - s_fw_activate_stamp_us) >=
+         (uint32_t)(WD_CONF_FW_ACTIVATE_DELAY_MS * 1000U))) {
         wd_mmu_multi_object_t object = {
             .Mask = WD_MMU_OBJECT_ALL,
             .Object_Size = 1, //2, //3,
@@ -399,7 +418,7 @@ static void API_Main_Process(void) // ★   Bookmark #001 API_Main_Process
                 &MAP->ROM->Firmware, // Firmware는 NOR/NAND 상태와 무관하게 항상 내부 플래시 사용
         };
 
-        wd_reg_system->EVT_Firmware_System_Update = false;
+        s_fw_activate_pending = false;
 
         wd_fw_data.FW_Activate = true;
         wd_fw_data.FW_Area_Idx = 0;
@@ -411,7 +430,12 @@ static void API_Main_Process(void) // ★   Bookmark #001 API_Main_Process
         wd_fw_data.FW_Image_Size = wd_fw_fota_info.File_Length;
         wd_fw_data.Digest =
             wd_toolkit_crc16(&wd_fw_data, sizeof(wd_fw_data) - sizeof(wd_fw_data.Digest));
-        wd_mmu_write_multi(WD_MMU_COMMAND_WRITE_CRC, &object);
+        if (wd_mmu_write_multi(WD_MMU_COMMAND_WRITE_CRC, &object) != WD_CODE_OK) {
+            /* the bootloader would not see the request : stay in this firmware */
+            wd_fw_data.FW_Activate = false;
+            WD_LOG_ERROR("Firmware update : saving the request failed, reset cancelled");
+            return;
+        }
         wd_env->firmware_update_flag = true;
         wd_env_save();
         printf("\033[1;44m\r\n[Firmware Update Execute !!!]\033[0m\r\n");

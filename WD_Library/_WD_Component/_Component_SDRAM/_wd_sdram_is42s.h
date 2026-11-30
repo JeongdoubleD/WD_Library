@@ -19,7 +19,7 @@
 #define RTE_COMPONENT_SDRAM_DRIVER_HANDLE (&hsdram1)
 #endif
 
-#if 1 // 토글
+#if (RTE_COMPONENT_SDRAM) && (RTE_COMPONENT_SDRAM_IS42S32800G) /* SDRAM off : no FMC types needed (2.0.1, request #11) */
 
 #define WD_SDRAM_ADDRESS_BASE 0xD0000000
 #define WD_SDRAM_ADDRESS_SIZE (32 * 1024 * 1024)

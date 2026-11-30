@@ -403,7 +403,8 @@ int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
 
 int32_t wd_mmu_write_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
     uint32_t argument;
-    int32_t ret[3];
+    int32_t ret[WD_MMU_OBJECT_SIZE];
+    int32_t result = WD_CODE_OK; /* first error of the written objects (2.0.1, request #3) */
 
     argument = arg & (WD_MMU_COMMAND_MSK | WD_MMU_ARGUMENT_MSK);
 
@@ -416,7 +417,7 @@ int32_t wd_mmu_write_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
 
     {
         int i;
-        for (i = 0; i < object->Object_Size; i++) {
+        for (i = 0; (i < object->Object_Size) && (i < (int)WD_MMU_OBJECT_SIZE); i++) {
             if (object->Mask & (1 << i)) {
                 ret[i] = wd_mmu_access(object->Object[i], object->Data, object->Num,
                                        WD_MMU_OBJECT_AUTO | argument);
@@ -429,12 +430,15 @@ int32_t wd_mmu_write_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
                     WD_PRINT_INFO(WD_MSG_PASS_CRLF, "Pass");
                 } else {
                     WD_PRINT_INFO(WD_MSG_FAIL_CRLF, "Fail !!!  [Error Code : %d]", ret[i]);
+                    if (result == WD_CODE_OK) {
+                        result = ret[i];
+                    }
                 }
             }
         }
     }
 
-    return (WD_CODE_OK);
+    return result;
 }
 
 /**

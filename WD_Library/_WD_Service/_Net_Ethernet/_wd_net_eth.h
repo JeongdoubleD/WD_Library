@@ -17,6 +17,8 @@ extern "C" {
 
 #include "wd.h"
 
+#if (RTE_SERVICE_NET_ETHERNET) /* module switched off : header is empty (2.0.1, request #4) */
+
 #define WD_NET_ETHERNET_BUFFER_SIZE       2100u
 #define WD_NET_ETHERNET_MESSAGE_POOL_SIZE 3UL
 
@@ -41,6 +43,8 @@ void wd_net_eth_report(void);
 void wd_eth_write_telnet(const void *data, uint32_t num, uint32_t arg);
 int32_t wd_eth_telnet_ops(uint8_t sock_num);
 #endif
+
+#endif /* RTE_SERVICE_NET_ETHERNET */
 
 #if defined(__cplusplus)
 }
