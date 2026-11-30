@@ -39,6 +39,7 @@
 #define WD_CONF_CONSOLE_LEVEL_COMPILE \
     WD_CONSOLE_LEVEL_MOTORMOUTH // WD_CONSOLE_LEVEL_SILENT ~ WD_CONSOLE_LEVEL_MOTORMOUTH
 #endif
+/* #define WD_CONF_CMSIS_DSP 0  // 0 : wd.h does not include arm_math.h (project without CMSIS-DSP, e.g. bootloader) */
 #ifndef WD_CONF_CONSOLE_LEVEL_DEFAULT
 #define WD_CONF_CONSOLE_LEVEL_DEFAULT WD_CONSOLE_LEVEL_MOTORMOUTH
 #endif
@@ -211,6 +212,9 @@
  **************************************************************************************************************************************************************/
 /* #define WD_WDT_REFRESH()                          HAL_IWDG_Refresh(&hiwdg)   // watchdog refresh inside long library loops (default : nothing) */
 /* #define WD_CONF_CORE_SCRATCH_SIZE        (32768U)                   // only when _WD_System is NOT used (core default scratch buffer) */
+/* #define WD_REGISTER_USER_EVENT_NUMBER    8                          // wd_reg_system->EVT_User[] count (application events, last member : no other register moves) */
+/* #define WD_REGISTER_USER_STATUS_NUMBER   4                          // wd_reg_status->Status_User[] count */
+/* #define WD_CONF_FW_ACTIVATE_DELAY_MS     500U                       // Template _Thread.c : FOTA activate delay (response first, then save + reset) */
 
 /***************************************************************************************************************************************************************
  **********  Project (application) specific configuration

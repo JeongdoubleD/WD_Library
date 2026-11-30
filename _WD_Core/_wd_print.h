@@ -62,6 +62,10 @@ extern "C" {
 #define WD_CONSOLE_LEVEL_DEBUG      7
 #define WD_CONSOLE_LEVEL_FULL       15
 
+#ifndef WD_CONF_CONSOLE_LEVEL_DEFAULT /* initial console level (wd_config.h), until the Environment value is applied */
+#define WD_CONF_CONSOLE_LEVEL_DEFAULT WD_CONSOLE_LEVEL_MOTORMOUTH
+#endif
+
 /** \brief General Message Control */
 typedef enum {
 /*--------------- Color    : [ 0: 7] ---------------*/

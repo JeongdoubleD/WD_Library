@@ -1880,8 +1880,10 @@ wd_ad4134_resources_t wd_ad4134_resources = {
     .Reg_I = RTE_COMPONENT_ADC_AD4134_I_DRIVER_REGISTER,
     .Handle_CH3 = RTE_COMPONENT_ADC_AD4134_CH3_DRIVER_HANDLE,
     .Reg_CH3 = RTE_COMPONENT_ADC_AD4134_CH3_DRIVER_REGISTER,
+#if (WD_ADC_CH4_ENABLE) /* CH4 off : no SPI5 handle needed (2.0.1, request #12) */
     .Handle_CH4 = RTE_COMPONENT_ADC_AD4134_CH4_DRIVER_HANDLE,
     .Reg_CH4 = RTE_COMPONENT_ADC_AD4134_CH4_DRIVER_REGISTER,
+#endif
     .Start = res_start,
     .Lock = res_lock,
     .Unlock = res_unlock,

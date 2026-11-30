@@ -237,6 +237,30 @@ static uint32_t GetBank(uint32_t Addr) {
     return FLASH_BANK_1;
 }
 
+/* Reading a flash word whose single-bit error was corrected sets SNECCERR of that bank, and the HAL
+ * refuses to start an erase / program while an error flag of the bank is set (HAL_FLASH_GetError
+ * 0x82000000 on bank 2). The data that was read is already corrected, so the flag is cleared right
+ * before the operation. A double error (DBECCERR) means the data read is wrong : stays a failure.
+ * (WD Library 2.0.1, request #1) */
+static int32_t flash_clear_read_ecc(uint32_t addr) {
+#if defined(DUAL_BANK)
+    if (GetBank(addr) == FLASH_BANK_2) {
+        if (__HAL_FLASH_GET_FLAG_BANK2(FLASH_FLAG_DBECCERR_BANK2)) {
+            WD_LOG_ERROR("double ECC error in bank 2 (0x%08lX)", addr);
+            return WD_CODE_ERROR;
+        }
+        __HAL_FLASH_CLEAR_FLAG_BANK2(FLASH_FLAG_SNECCERR_BANK2);
+        return WD_CODE_OK;
+    }
+#endif
+    if (__HAL_FLASH_GET_FLAG_BANK1(FLASH_FLAG_DBECCERR_BANK1)) {
+        WD_LOG_ERROR("double ECC error in bank 1 (0x%08lX)", addr);
+        return WD_CODE_ERROR;
+    }
+    __HAL_FLASH_CLEAR_FLAG_BANK1(FLASH_FLAG_SNECCERR_BANK1);
+    return WD_CODE_OK;
+}
+
 // ───────────────────────── CRC 보조 루틴들 ─────────────────────────
 static void sector_patch_crc(uint8_t *sec /*128KB*/) {
     uint16_t crc = 0xFFFFu;
@@ -415,6 +439,9 @@ static int32_t wd_iflash_program_one_sector_merged(uint32_t sector_base, uint32_
     ei.Banks = GetBank(sector_base);
     ei.Sector = GetSector(sector_base);
     ei.NbSectors = 1;
+    if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
+        return WD_CODE_ERROR;
+    }
     if (HAL_FLASHEx_Erase(&ei, &se) != HAL_OK) {
         return WD_CODE_ERROR;
     }
@@ -423,6 +450,9 @@ static int32_t wd_iflash_program_one_sector_merged(uint32_t sector_base, uint32_
     for (uint32_t prog_off = 0; prog_off < ROM_SECTOR_SIZE; prog_off += 32) {
         dc_clean_32(s_sector_buf + prog_off, 32);
         dc_inval_32((void *)(sector_base + prog_off), 32);
+        if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
+            return WD_CODE_ERROR;
+        }
         if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, sector_base + prog_off,
                               (uint32_t)(s_sector_buf + prog_off)) != HAL_OK) {
             return WD_CODE_ERROR;
@@ -461,6 +491,9 @@ static int32_t program_one_sector_raw(uint32_t sector_base, uint32_t wr_start,
     ei.Banks = GetBank(sector_base);
     ei.Sector = GetSector(sector_base);
     ei.NbSectors = 1;
+    if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
+        return WD_CODE_ERROR;
+    }
     if (HAL_FLASHEx_Erase(&ei, &se) != HAL_OK) {
         return WD_CODE_ERROR;
     }
@@ -468,6 +501,9 @@ static int32_t program_one_sector_raw(uint32_t sector_base, uint32_t wr_start,
     for (uint32_t off = 0; off < ROM_SECTOR_SIZE; off += 32) {
         dc_clean_32(s_sector_buf + off, 32);
         dc_inval_32((void *)(sector_base + off), 32);
+        if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
+            return WD_CODE_ERROR;
+        }
         if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, sector_base + off,
                               (uint32_t)(s_sector_buf + off)) != HAL_OK) {
             return WD_CODE_ERROR;
@@ -835,6 +871,10 @@ static int32_t block_device_i_flash_erase(uint32_t addr, const uint8_t data, uin
         ei.Banks = GetBank(sector_base);
         ei.Sector = GetSector(sector_base);
         ei.NbSectors = 1;
+        if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
+            ret = WD_CODE_ERROR;
+            break;
+        }
         if (HAL_FLASHEx_Erase(&ei, &se) != HAL_OK) {
             ret = WD_CODE_ERROR;
             break;
@@ -843,6 +883,10 @@ static int32_t block_device_i_flash_erase(uint32_t addr, const uint8_t data, uin
         for (uint32_t off = 0; off < ROM_SECTOR_SIZE; off += 32) {
             dc_clean_32(s_sector_buf + off, 32);
             dc_inval_32((void *)(sector_base + off), 32);
+            if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
+                ret = WD_CODE_ERROR;
+                break;
+            }
             if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, sector_base + off,
                                   (uint32_t)(s_sector_buf + off)) != HAL_OK) {
                 ret = WD_CODE_ERROR;

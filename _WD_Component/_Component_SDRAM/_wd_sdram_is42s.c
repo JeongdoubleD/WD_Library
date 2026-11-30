@@ -12,7 +12,7 @@
 
 #include "_wd_sdram_is42s.h"
 
-#if 1 // 토글
+#if (RTE_COMPONENT_SDRAM) && (RTE_COMPONENT_SDRAM_IS42S32800G) /* SDRAM off : no FMC types needed (2.0.1, request #11) */
 
 #define REFRESH_COUNT       ((uint32_t)0x0603) /* SDRAM refresh counter (100Mhz SD clock) */
 #define IS42S32800G_TIMEOUT ((uint32_t)0xFFFF)
