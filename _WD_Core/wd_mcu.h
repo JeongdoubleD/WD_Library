@@ -104,6 +104,11 @@
 #else
 #define WD_MCU_HAS_FDCAN 0
 #endif
+#if defined(CAN1) && !defined(FDCAN1) /* classic bxCAN (L4, F4, ...) - 2.3.0 */
+#define WD_MCU_HAS_BXCAN 1
+#else
+#define WD_MCU_HAS_BXCAN 0
+#endif
 #if defined(QUADSPI)
 #define WD_MCU_HAS_QUADSPI 1
 #else

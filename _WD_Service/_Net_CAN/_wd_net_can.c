@@ -33,7 +33,7 @@ static const osMessageQueueAttr_t NET_CAN_QUEUE_ATTR = {.name = "CAN Message Que
 /*********************************************************************************************************************
  *  Driver Capabilities / Network Capabilities
  *********************************************************************************************************************/
-static wd_fdcan_capabilities_t NET_CAN_CAPABILITIES = {
+static wd_can_capabilities_t NET_CAN_CAPABILITIES = {
     .Dummy = 0,
 };
 static const wd_network_capabilities_t NET_PORT_CAN_CAPABILITIES = {
@@ -89,7 +89,7 @@ wd_network_port_t wd_net_can_net_port_can = {
     .Rx_Buf_Size = sizeof(Net_CAN.Rx_Buf),
     .Msg_Queue_Attr = &NET_CAN_QUEUE_ATTR,
     .Msg_Queue_Size = RTE_SERVICE_NET_QUEUE_SIZE,
-    .Drv = (void const *)&wd_fdcan_module,
+    .Drv = (void const *)&wd_can_module,
     .Handle = (void *)RTE_COMPONENT_CAN_DRIVER_HANDLE,
     .Protocol = (void const *)&Net_CAN_Protocol,
     .Parser = wd_net_protocol_parser,
@@ -101,9 +101,9 @@ wd_network_port_t wd_net_can_net_port_can = {
  *********************************************************************************************************************/
 
 void wd_net_can_open(void) {
-    wd_fdcan_data.Register(&wd_net_can_net_port_can);
+    wd_can_data.Register(&wd_net_can_net_port_can);
     wd_net_can_net_port_can.Info->Status.Power = true;
-    wd_fdcan_data.Check(&wd_net_can_net_port_can);
+    wd_can_data.Check(&wd_net_can_net_port_can);
     wd_net_can_net_port_can.Info->Status.Configure = true;
 
     Net_CAN_Protocol.Profile->Current_Type = Net_CAN_Protocol.Capabilities->Available_Type;
@@ -115,7 +115,7 @@ void wd_net_can_open(void) {
 }
 
 void wd_net_can_close(void) {
-    wd_fdcan_data.Unregister(&wd_net_can_net_port_can);
+    wd_can_data.Unregister(&wd_net_can_net_port_can);
     wd_net_can_net_port_can.Info->Status.Power = false;
     wd_net_can_net_port_can.Info->Status.Configure = false;
 
