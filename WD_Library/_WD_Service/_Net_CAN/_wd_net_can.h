@@ -20,7 +20,7 @@
 
 typedef struct {
     wd_network_info_t Drv_Info;
-    wd_fdcan_info_t Drv_Info_Private;
+    wd_can_info_t Drv_Info_Private;
     uint8_t Tx_Buf[RTE_SERVICE_NET_CAN_BUF_SIZE];
     uint8_t Rx_Buf[RTE_SERVICE_NET_CAN_BUF_SIZE];
 } wd_net_can_t;

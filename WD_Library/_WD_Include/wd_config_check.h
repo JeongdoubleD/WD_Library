@@ -28,8 +28,8 @@
 #if (RTE_COMPONENT_SDRAM) && !(WD_MCU_FAMILY_H7)
 #error "RTE_COMPONENT_SDRAM : the IS42S32800G driver uses the STM32H7 FMC SDRAM controller and MDMA - set it to 0 on this MCU family"
 #endif
-#if (RTE_COMPONENT_CAN) && !(WD_MCU_HAS_FDCAN)
-#error "RTE_COMPONENT_CAN : the CAN component uses FDCAN (CAN FD 64-byte frames); this MCU has no FDCAN - set RTE_COMPONENT_CAN / RTE_SERVICE_NET_CAN to 0"
+#if (RTE_COMPONENT_CAN) && !((WD_MCU_HAS_FDCAN) || (WD_MCU_HAS_BXCAN))
+#error "RTE_COMPONENT_CAN : the CAN component needs FDCAN or bxCAN; this MCU has neither - set RTE_COMPONENT_CAN / RTE_SERVICE_NET_CAN to 0"
 #endif
 #if ((RTE_COMPONENT_NVM_NOR_FLASH) || (RTE_COMPONENT_NVM_NAND_FLASH)) && !(WD_MCU_HAS_QUADSPI)
 #error "RTE_COMPONENT_NVM_NOR_FLASH / NAND_FLASH : the drivers use QUADSPI (HAL_QSPI); this MCU has none (OCTOSPI families need a port)"

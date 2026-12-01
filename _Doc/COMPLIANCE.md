@@ -13,9 +13,9 @@
 |---|---|
 | 컴파일러 | GNU Tools for STM32 14.3 (arm-none-eabi-gcc 14.3.1) |
 | 언어 | `-std=gnu11` (현행). 목표 : C11 + 승인된 확장만 `wd_compiler.h` 에 격리 (DEV-WD-001) |
-| 타깃 | Cortex-M7, `-mthumb -mfpu=fpv5-d16 -mfloat-abi=hard`, little-endian, ILP32 |
-| 필수 define | `USE_HAL_DRIVER`, `STM32H7xxxx`, `ARM_MATH_CM4` |
-| 기준 SDK | STM32CubeH7 HAL 1.x, CMSIS-Core 5.x, FreeRTOS 10.x + CMSIS-RTOS2 (프로젝트에서 버전 고정) |
+| 타깃 | H7 : Cortex-M7 `-mfpu=fpv5-d16`, L4 : Cortex-M4 `-mfpu=fpv4-sp-d16` (공통 `-mthumb -mfloat-abi=hard`), little-endian, ILP32 |
+| 필수 define | `USE_HAL_DRIVER`, MCU define (`STM32H7xxxx` / `STM32L4xxxx`), `ARM_MATH_CM4` |
+| 기준 SDK | STM32CubeH7 / STM32CubeL4 HAL 1.x, CMSIS-Core 5.x, FreeRTOS 10.x + CMSIS-RTOS2 (프로젝트에서 버전 고정) |
 
 ## 2. 경고 정책 (GEN-M-002)
 
@@ -98,6 +98,8 @@
 | `wd_board.h` (템플릿), `_wd_dds.h`, `_wd_ads127l.c` | `RTE_COMPONENT_ADC_ADS127=1` 또는 `RTE_COMPONENT_DDS=1` + `RTE_COMPONENT_ADC_AD4134=0` 은 구형 보드 분기를 선택 → 구형 보드 CubeMX 프로젝트(`htim1`, `TIM5`, 핀)가 있어야 컴파일 가능. 참조 프로젝트가 없어 **미검증** (기본 구성에서 선택되지 않음) | 이식성 |
 | `_wd_mmu.c` `wd_mmu_validation()` | 시험 코드(`API_VALIDATION`, 현재 0 이라 컴파일 안 됨)가 NOR 상수(`RTE_NVM_NOR_FLASH_*`)와 `wd_global.Shared.API_Validation` 를 직접 사용. 활성화 시 연결된 블록 디바이스의 Capabilities 기준으로 수정 필요 | 이식성 |
 | `MAP_ROM` (`wd_memory_map.h`) | `RTE_SERVICE_FIRMWARE=0` 이면 내부 Flash 대체 저장소의 Environment 위치가 앞당겨짐 (설정이 다른 빌드 간 데이터 비호환). NVM 맵은 구성과 무관하게 같은 위치 | - |
+| L4 계열 (`_wd_iflash_l4.c`, `_wd_can_bxcan.c`, `Boards/STM32L496ZG_Generic`) | 빌드·설정 조합·모듈 단독 검사만 수행, **보드 시험 전** (내부 Flash 페이지 지우기·쓰기, bxCAN 통신) | 이식성 |
+| `RTE_COMPONENT_DDS_STM32H743XI` (`wd_config.h`) | STM32 DAC DDS 드라이버가 포함되어 있지 않음. 1 로 두지 않는다 (기본 0) | - |
 | 전체 | plain `int` 다수 (GEN-M-004) | GEN-M-004 |
 
 ## 7. 검증 방법과 한계

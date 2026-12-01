@@ -101,7 +101,8 @@ void App_Process(wd_reg_timer_t *timer)
 | DMA 버퍼 배치 (`WD_SECTION_DMA` : H7 `.RAM_D2`, 그 밖 기본 배치) | `_WD_Core/wd_mcu.h`, 보드에서 재정의 가능 |
 | SPI / QUADSPI 클럭, SPI 리셋 (인스턴스 기준) | `_WD_Core/_wd_mcu.c` |
 | 내부 Flash 지우기 / 쓰기 / 플래그 | `_Component_Flash_IN/_wd_iflash_<계열>.c` (`_wd_iflash_port.h`) |
-| 특정 계열·주변장치 전용 모듈 (AD4134 / ADS127L / SDRAM = H7, CAN = FDCAN, NOR = QUADSPI, Protocol_Factory = USART v2) | `_WD_Include/wd_config_check.h` 가 `#error` 로 알림 |
+| CAN 컨트롤러 (FDCAN / bxCAN, 조합 패킷 규격 같음, 프레임 64 B / 8 B) | `_Component_CAN/_wd_can_fdcan.c`, `_wd_can_bxcan.c` |
+| 특정 계열·주변장치 전용 모듈 (AD4134 / ADS127L / SDRAM = H7, CAN = FDCAN 또는 bxCAN, NOR = QUADSPI, Protocol_Factory = USART v2) | `_WD_Include/wd_config_check.h` 가 `#error` 로 알림 |
 
 **새 계열 추가 순서**
 

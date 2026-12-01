@@ -2,6 +2,36 @@
 
 형식 : [Added] 추가 / [Changed] 변경 / [Fixed] 버그 수정 / [Removed] 제거 / [Config] 프로젝트 설정 파일 영향
 
+## [2.3.0] - 2026-12-01
+
+CAN 컴포넌트 bxCAN 지원 (L4 등). 기존 H7 프로젝트는 수정 없이 빌드된다 (FDCAN 이름 `wd_fdcan_*` 그대로 사용 가능).
+괄호의 번호는 개선 요청 번호.
+
+### Added
+- CAN 컴포넌트 bxCAN 지원 (L4, F4 등) : `_Component_CAN/_wd_can_bxcan.c`
+  - 조합 패킷 규격은 FDCAN 과 같다 (ID 18018000h + n, 29-bit, STX 패킷 최대 1024 B). 프레임당 데이터만 8 B (FDCAN 64 B)
+  - 수신 : Rx FIFO0 인터럽트가 FIFO 를 소프트웨어 큐(`WD_CONF_CAN_RX_QUEUE_SIZE`, 기본 256 프레임)로 옮김 (FIFO 3단 넘침 방지)
+  - 송신 : Tx 메일박스(3개)가 빌 때까지 최대 `WD_CONF_CAN_TX_WAIT_TIMEOUT_MS`(기본 100 ms) 대기
+  - 필터 : 조합 ID 대역을 확장 ID + 마스크로
+  - CubeMX : CAN 비트 타이밍, CAN1 RX0 인터럽트. `HAL_CAN_RxFifo0MsgPendingCallback()` 은 라이브러리가 정의
+- 계열 독립 이름 `wd_can_*` (`wd_can_data`, `wd_can_module`, `wd_can_send_composite()`, `wd_can_info_t` ...), 헤더 `_wd_can.h`
+- `wd_mcu.h` : `WD_MCU_HAS_BXCAN`
+- `Boards/STM32L496ZG_Generic` : CAN (bxCAN, `hcan1`) + Net_CAN 사용
+
+### Changed
+- CAN 컴포넌트 구조 : `_wd_can.c` (공통 : 조합 패킷 송수신, Net_CAN 네트워크 드라이버) + `_wd_can_fdcan.c`
+  (기존 FDCAN 코드 그대로 이동) / `_wd_can_bxcan.c`. MCU 에 따라 자동 선택
+- 2.2.x 이름 `wd_fdcan_*` 와 헤더 `_wd_fdcan.h` 는 그대로 쓸 수 있다 (`_wd_can.h` 의 별칭, 앞으로 제거 예정)
+- `wd_config_check.h` : CAN 은 FDCAN 또는 bxCAN
+- `_Tools/wd_module_check.sh` : 모듈 이름 `fdcan` → `can`
+
+### Docs
+- README : 빌드 환경을 계열별 표로 (H7 / L4 CPU 옵션·define·검증 상태), 내부 Flash 설명
+- `_Doc/COMPLIANCE.md` : 도구 체인에 L4, 알려진 결함에 L4 보드 시험 전·`RTE_COMPONENT_DDS_STM32H743XI` 드라이버 없음
+
+### Template (`Template/Core/_System/`)
+- `_Thread.c` : `wd_fdcan_data.Process(...)` → `wd_can_data.Process(...)` (옛 이름도 동작, 옮기지 않아도 됨)
+
 ## [2.2.0] - 2026-11-30
 
 다른 STM32 계열로 이식할 수 있는 구조 (MCU 계열 계층, 계열별 포트, 보드 설정). 지원 : H7 (기준 보드), L4 (빌드 검증).

@@ -22,6 +22,9 @@
 #include "dma.h"
 #include "usart.h"
 #include "quadspi.h"
+#if (RTE_COMPONENT_CAN)
+#include "can.h"
+#endif
 #if !defined(RTE_PLATFORM_TIME_RTC) || (RTE_PLATFORM_TIME_RTC)
 #include "rtc.h"
 #endif
@@ -62,7 +65,7 @@
 #define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT      GPIOE       /* QUADSPI IO2 : PE14 AF10 */
 #define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN            GPIO_PIN_14
 #define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_AF             GPIO_AF10_QUADSPI
-/* defaults that fit this board : hrtc, htim7, huart1, huart5, hqspi (NOR), hadc1 (NTC) */
+/* defaults that fit this board : hrtc, htim7, huart1, huart5, hqspi (NOR), hadc1 (NTC), hcan1 (bxCAN) */
 
 /* fatal board error called by components when a HAL init fails (default : CubeMX Error_Handler()) */
 //#define WD_BOARD_ERROR_HANDLER()                                              Error_Handler()

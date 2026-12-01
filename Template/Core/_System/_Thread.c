@@ -288,7 +288,7 @@ __NO_RETURN void Thread_CAN(void *arg) // ★   Bookmark #007 Thread_CAN
 
 #if (RTE_SERVICE_NET_CAN)
         /* 여기서 CAN Polling – Ethernet과 동일 구조 */
-        wd_fdcan_data.Process(&wd_net_can_net_port_can, (uint32_t)Thread_CAN_Timer);
+        wd_can_data.Process(&wd_net_can_net_port_can, (uint32_t)Thread_CAN_Timer);
 #endif
 
         Thread_CAN_Scheduler_Post(Thread_CAN_Timer);

@@ -119,7 +119,7 @@
 #endif
 
 #if (RTE_COMPONENT_CAN)
-#include "_wd_fdcan.h"
+#include "_wd_can.h" /* FDCAN or bxCAN (2.3.0) */
 #endif
 
 #if (RTE_COMPONENT_INTERFACE_ETHERNET)

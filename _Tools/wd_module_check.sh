@@ -30,7 +30,7 @@ iflash   | _WD_Component/_Component_Flash_IN             | blockdev
 nvm      | _WD_Component/_Component_NVM_NOR              | blockdev
 sdram    | _WD_Component/_Component_SDRAM                |
 thermo   | _WD_Component/_Component_Thermometer          |
-fdcan    | _WD_Component/_Component_CAN                  |
+can      | _WD_Component/_Component_CAN                  |
 eth      | _WD_Component/_Component_Ethernet             | w6100
 vio      | _WD_Component/_Component_Virtual_IO           |
 w6100    | _WD_Third_Party/WIZnet_W6100                  |

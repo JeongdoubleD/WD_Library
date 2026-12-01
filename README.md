@@ -28,7 +28,7 @@ WD_Library/                        (저장소)
 │  ├─ _WD_Drivers/                 Soft SPI, Soft I2C, GPIO, Block Device
 │  ├─ _WD_Component/               ADC(AD4134, ADS127L), DDS(AD9837), DigiPOT(AD5235), IO Expander(MCP23017),
 │  │                               NOR(MX66L2G45G) / NAND(W25N04), SDRAM(IS42S32800G), 내부 Flash,
-│  │                               온도(DS18B20 / NTC), FDCAN, Ethernet(W6100 + Telnet 콘솔), Virtual IO
+│  │                               온도(DS18B20 / NTC), CAN(FDCAN / bxCAN), Ethernet(W6100 + Telnet 콘솔), Virtual IO
 │  ├─ _WD_Service/                 MMU(메모리 추상화), Device_Management(펌웨어 OTA/롤백), Protocol_Factory(펌웨어 다운로드),
 │  │                               Net_Ethernet / Net_CAN (사용자 프로토콜 연결)
 │  └─ _WD_Third_Party/WIZnet_W6100 WIZnet io6Library 원본 + Port/ (README_WD.md)
@@ -54,7 +54,7 @@ WD_Library/                        (저장소)
    - `wd_board.h` : HAL 핸들 매핑, 핀맵
    - `wd_memory_map.h` : Flash / NVM 배치 (링커 스크립트와 일치)
 4. `Template/Core/_System/` 을 프로젝트 `Core/_System/` 으로 복사 (부팅 순서, RTOS 스레드, 주기 처리)
-5. include 경로 추가, `USE_HAL_DRIVER STM32H743xx ARM_MATH_CM4` 정의, CMSIS-DSP 링크
+5. include 경로 추가, `USE_HAL_DRIVER` + MCU define(`STM32H743xx`, `STM32L496xx` ...) + `ARM_MATH_CM4` 정의, CMSIS-DSP 링크
 6. 애플리케이션 코드는 `#include "wd.h"` 하나로 시작하고, weak hook(`App_Initialize()`, `App_Process()` 등)을 재정의해 연결 (3장)
 
 ```c
@@ -135,11 +135,11 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | dds | `_WD_Component/_Component_DDS` | softspi | `htim1` (MCLK PWM), `WD_BOARD_ERROR_HANDLER()` | AD9837 |
 | digipot | `_WD_Component/_Component_DigiPOT` | softspi | - | AD5235 |
 | ioexp | `_WD_Component/_Component_IO_Expander` | softi2c | - | MCP23017 (보드 미검증) |
-| iflash | `_WD_Component/_Component_Flash_IN` | blockdev | - | STM32H7 내부 Flash |
+| iflash | `_WD_Component/_Component_Flash_IN` | blockdev | - | 내부 Flash (H7 섹터 / L4 페이지, 계열 포트) |
 | nvm | `_WD_Component/_Component_NVM_NOR` | blockdev | `hqspi` | MX66L2G45G NOR / W25N04 NAND |
 | sdram | `_WD_Component/_Component_SDRAM` | - | `hsdram1` | IS42S32800G |
 | thermo | `_WD_Component/_Component_Thermometer` | - | `hadc1` (NTC), `huart4` (DS18B20) | NTC / DS18B20 (DS18B20 보드 미검증) |
-| fdcan | `_WD_Component/_Component_CAN` | - | `hfdcan1` | |
+| can | `_WD_Component/_Component_CAN` | - | `hfdcan1` (H7) / `hcan1` (L4, bxCAN) | 조합 패킷 18018000h+n, 프레임 64 B (FDCAN) / 8 B (bxCAN) |
 | eth | `_WD_Component/_Component_Ethernet` | w6100 | `hspi6` | W6100 + Telnet 콘솔 |
 | vio | `_WD_Component/_Component_Virtual_IO` | - | - | 보드 IO (RTE_PORT_xxx) |
 | w6100 | `_WD_Third_Party/WIZnet_W6100` | - | - | WIZnet io6Library 원본 + 포트 파일 (`README_WD.md`) |
@@ -154,10 +154,15 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 
 ## 5. 빌드 환경
 
-- STM32CubeIDE 1.18.x / GNU Tools for STM32 14.3, `-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard`
-- 필수 define : `USE_HAL_DRIVER STM32H743xx ARM_MATH_CM4`
+- STM32CubeIDE 1.18.x / GNU Tools for STM32 14.3
+
+| 계열 | CPU 옵션 | 필수 define | 상태 |
+|---|---|---|---|
+| H7 | `-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32H743xx ARM_MATH_CM4` | 기준 보드, 보드 시험 |
+| L4 | `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32L496xx ARM_MATH_CM4` | 빌드 검증 (보드 시험 전, `_Doc/COMPLIANCE.md` 6장) |
+
 - CMSIS-DSP (`arm_math.h`, `libarm_cortexM4lf_math.a`), FreeRTOS + CMSIS-RTOS2
-- 다른 STM32H7 MCU 는 `STM32H7xxxx` define, CubeMX 헤더, `wd_board.h` 의 메모리 범위·핀맵을 맞춘다
+- 같은 계열의 다른 MCU 는 MCU define, CubeMX 헤더, `wd_board.h` 의 메모리 범위·핀맵을 맞춘다
 - 다른 계열 : `--family` 로 검증 도구의 CPU / define / HAL 경로 선택 (`_Tools/wd_family.sh`), 지원 범위는 `_Doc/PORTING.md` 6장
 
 검증 스크립트 (참조 CubeMX 프로젝트의 HAL / CMSIS / FreeRTOS 헤더 사용, `ARM_GCC_BIN=<툴체인 bin>` 또는 PATH) :
