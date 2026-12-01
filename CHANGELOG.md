@@ -2,6 +2,52 @@
 
 형식 : [Added] 추가 / [Changed] 변경 / [Fixed] 버그 수정 / [Removed] 제거 / [Config] 프로젝트 설정 파일 영향
 
+## [2.2.0] - 2026-11-30
+
+다른 STM32 계열로 이식할 수 있는 구조 (MCU 계열 계층, 계열별 포트, 보드 설정). 지원 : H7 (기준 보드), L4 (빌드 검증).
+기존 H7 프로젝트는 설정 변경 없이 빌드된다. **동작 변경 1건 : GPIO 포트 I/J/K (Fixed 참고)**.
+L4 의 CAN(bxCAN)은 포함하지 않는다 (CAN 모듈은 FDCAN 전용).
+
+### Added
+- `_WD_Core/wd_mcu.h` : MCU 계열 계층. CMSIS 계열 매크로(`STM32H7`, `STM32L4` ...)로 계열 헤더를 자동 선택
+  (CubeMX `main.h` 를 `wd_board.h` 가 include 하므로 설정 불필요). 지원 : H7, L4
+  - 기능 플래그 : `WD_MCU_FAMILY_xx`, `WD_MCU_HAS_DCACHE / ICACHE / DWT / FDCAN / QUADSPI`
+  - D-Cache 매크로 `WD_DCACHE_CLEAN / INVALIDATE / CLEAN_INVALIDATE` : 캐시가 있는 코어(M7)에서만 동작, 그 밖에는 아무것도 하지 않음
+  - `WD_SECTION_DMA` : DMA 버퍼 배치 (H7 `.RAM_D2`, 그 밖 기본 배치, 보드에서 재정의). 하드코딩된 `.RAM_D2` 8곳 대체
+- `_WD_Core/_wd_mcu.c` : 인스턴스 기준 주변장치 도우미 `wd_mcu_spi_clock_hz()`, `wd_mcu_spi_reset()`, `wd_mcu_qspi_clock_hz()`
+- 내부 Flash 계열 포트 : `_wd_iflash.c` (공통 : 블록 디바이스, 섹터 병합 쓰기, 섹터 CRC, raw 쓰기) +
+  `_wd_iflash_h7.c` (기존 H7 코드 그대로) / `_wd_iflash_l4.c` (L4·L4+ : 페이지 지우기, 더블워드 쓰기, 뱅크 스왑 고려).
+  지우기·쓰기 단위는 `_wd_iflash.h` 계열 블록, 드라이버 섹터 크기는 `WD_CONF_IFLASH_SECTOR_SIZE` (기본 = 지우기 단위)
+- `Boards/STM32L496ZG_Generic` : L4 예시 설정 (빌드 검증, 실제 보드 없음)
+- `wd_config_check.h` : MCU 계열·주변장치 규칙 (DWT, AD4134 / ADS127L / SDRAM = H7, CAN = FDCAN, NOR / NAND = QUADSPI,
+  Protocol_Factory = USART v2)
+- 검증 도구 : `--family h7|l4`, `--device <define>` (계열 표 `_Tools/wd_family.sh`), `wd_config_matrix.sh --no-template`
+
+### Changed
+- `wd_core.h` : `stm32h7xx_*.h` 직접 include → `wd_mcu.h`
+- D-Cache 직접 호출(`SCB_xxxDCache_by_Addr`) 16곳 → `WD_DCACHE_xxx` (AD4134, ADS127L, 내부 Flash, NOR, Protocol_Factory)
+- `_wd_faultlog.c` : `stm32h7xx.h` 직접 include 제거
+- Ethernet (W6100) : SPI 리셋·클럭을 핸들의 SPI 인스턴스 기준으로 (`wd_mcu_spi_xxx`, 기존 SPI6 고정 → 보드가 SPI 를 바꿔도 동작).
+  `MasterKeepIOState` 는 그 옵션이 있는 SPI 에서만
+- Protocol_Factory : UART 를 보드 설정으로 (UART8 고정 제거)
+  - `RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL` (print_hal 채널 1/5/8, 기본 8), `_UART_DMA_IRQ` (H7 기본 `DMA2_Stream7_IRQn`)
+  - Y-modem 전송 속도 BRR 을 120 MHz 고정값(130 / 60) 대신 현재 BRR 과 `Init.BaudRate` 로 계산, 끝나면 원래 BRR 복원
+    (기준 보드 : 2 Mbaud → 130, 복원 60 으로 이전과 같음)
+- NOR : QSPI 클럭 계산을 `wd_mcu_qspi_clock_hz()` 로 (H7 식 그대로), IO2(DQ2) 핀을 보드 설정
+  `RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT / _PIN / _AF` 로 (기본값 = CubeMX 라벨 `QSPI_FLASH_DQ2`, AF9 : 이전과 같음)
+- H7 빌드 결과는 같다 : 바이너리 비교에서 다른 곳은 `_main.c` 줄 번호가 바뀐 로그 1곳(`__LINE__`)뿐
+
+### Fixed
+- **GPIO 포트 I / J / K 를 쓰지 못하던 문제** (`_wd_gpio.c`, 1.0.0 이전부터). 포트 표가 A~H 만 있어서 I/J/K 핀의
+  `wd_gpio_config / write` 가 아무것도 하지 않았다. **동작 변경** : 기준 보드(H7)에서 VIO 의 SHDN(PI8), VAC_AMP(PI11),
+  FAN(PK7), MUX_CAP_SEL1~4(PK3~6), Template 의 LDO_5VA(PJ11) 가 이제 실제로 구동된다 → 보드 시험 필요
+- `wd.h` : MCP23017 헤더를 `RTE_COMPONENT_DDS` 일 때만 include 하던 문제 (DDS 를 끄면 MCP23017 빌드 실패)
+- DS18B20 : GPIO 클럭 기본값이 H7 버스 매크로(`LL_AHB4_GRP1`) → `__HAL_RCC_GPIOA_CLK_ENABLE()` (모든 계열)
+- NAND : QSPI 클럭 계산을 `wd_mcu_qspi_clock_hz()` 로 (NOR 와 같음, H7 식 그대로)
+
+### Template (`Template/Core/_System/`, subtree 로 들어오지 않음)
+- `_main.c` : `SCB_EnableICache()` / `SCB_EnableDCache()` 를 `WD_MCU_HAS_ICACHE` / `WD_MCU_HAS_DCACHE` 일 때만 (H7 동작 같음)
+
 ## [2.1.0] - 2026-11-30
 
 기능 추가 (기존 프로젝트는 수정 없이 빌드된다). 괄호의 번호는 개선 요청 번호.

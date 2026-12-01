@@ -1092,24 +1092,23 @@ static int32_t LOCAL_PREFIX(Register)(wd_network_port_t *port) {
     osMessageQueueReset(port->Info->Msg_Queue);
 
     if (!Driver_Ethernet_Module_State) {
-        // SPI6은 CubeMX MX_SPI6_Init()에서 이미 Master/8bit/CPOL0-CPHA0/MSB/NSS-Soft로 초기화됨
+        // W6100 SPI (기본 SPI6) 는 CubeMX MX_SPIx_Init() 에서 이미 Master/8bit/CPOL0-CPHA0/MSB/NSS-Soft로 초기화됨
         // (기존 CMSIS-Driver Initialize+PowerControl+Control과 동일한 설정) — 재확인 차 재적용
-        // 기존 CMSIS-Driver PowerControl(ARM_POWER_FULL)이 하던 SPI6 레지스터 하드 리셋과 동일하게 재현
-        __HAL_RCC_SPI6_FORCE_RESET();
-        __NOP();
-        __NOP();
-        __NOP();
-        __NOP();
-        __HAL_RCC_SPI6_RELEASE_RESET();
+        // 기존 CMSIS-Driver PowerControl(ARM_POWER_FULL)이 하던 SPI 레지스터 하드 리셋과 동일하게 재현
+        // (핸들의 SPI 인스턴스 기준, 계열별 RCC 리셋 : wd_mcu_spi_reset, 2.2.0)
+        wd_mcu_spi_reset(SPI_HANDLE->Instance);
+#if defined(SPI_MASTER_KEEP_IO_STATE_ENABLE) /* SPI with this option (H7) */
         // 기존 CMSIS-Driver Control()이 Master 모드에서 항상 MasterKeepIOState=ENABLE로 강제 설정했음
         // (CubeMX MX_SPI6_Init()은 DISABLE로 생성 — W6100 통신 안정성을 위해 기존 동작 그대로 유지)
         SPI_HANDLE->Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_ENABLE;
+#endif
 
         // CubeMX 정적 설정(PRESCALER_2, 즉 PCLK4/2)이 아니라, 기존 CMSIS-Driver Control()이
         // RTE_COMPONENT_INTERFACE_ETHERNET_BAUDRATE(10MHz)를 넘지 않는 가장 빠른 분주비를
-        // 실제 SPI6 커널클럭 기준으로 동적 계산해서 썼던 것과 동일하게 재현 (그렇지 않으면 W6100 통신 불가)
+        // 실제 SPI 커널클럭 기준으로 동적 계산해서 썼던 것과 동일하게 재현 (그렇지 않으면 W6100 통신 불가)
+        // (SPI 인스턴스의 클럭 : wd_mcu_spi_clock_hz, SPI6 = D3PCLK1 그대로, 2.2.0)
         {
-            uint32_t __eth_spi_pclk = HAL_RCCEx_GetD3PCLK1Freq();
+            uint32_t __eth_spi_pclk = wd_mcu_spi_clock_hz(SPI_HANDLE->Instance);
             uint32_t __eth_spi_val;
 
             for (__eth_spi_val = 0U; __eth_spi_val < 7U; __eth_spi_val++) {

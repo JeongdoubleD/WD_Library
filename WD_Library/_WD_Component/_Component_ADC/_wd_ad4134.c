@@ -2035,7 +2035,7 @@ static void adc_data_callback(uint32_t ch, uint32_t idx) {
                     LOCAL_RES->Info->Xfer.Under_Num +
                     ((LOCAL_RES->Info->Xfer.Cnt[ch] == 0) ? 0 : LOCAL_RES->Info->Xfer.Offset);
 
-                SCB_InvalidateDCache_by_Addr((uint32_t *)src, (int32_t)size);
+                WD_DCACHE_INVALIDATE((uint32_t *)src, (int32_t)size);
 
                 for (i = 0; i < size; i += (WD_ADC_DATA_SIZE * LOCAL_RES->Info->Xfer.Method)) {
                     if (LOCAL_RES->Info->Xfer.Cnt[ch] <
@@ -2967,14 +2967,14 @@ static int32_t adc_ad4134_control(uint32_t control, uint32_t arg, fpu_t value) {
                         WD_ALIGNED_UP(num, WD_CONF_DMA_ALIGNMENT_SIZE));
         }
 
-        SCB_CleanDCache_by_Addr((uint32_t *)v_buf,
+        WD_DCACHE_CLEAN((uint32_t *)v_buf,
                                 (int32_t)WD_ALIGNED_UP(num, WD_CONF_DMA_ALIGNMENT_SIZE));
-        SCB_CleanDCache_by_Addr((uint32_t *)i_buf,
+        WD_DCACHE_CLEAN((uint32_t *)i_buf,
                                 (int32_t)WD_ALIGNED_UP(num, WD_CONF_DMA_ALIGNMENT_SIZE));
-        SCB_CleanDCache_by_Addr((uint32_t *)ch3_buf,
+        WD_DCACHE_CLEAN((uint32_t *)ch3_buf,
                                 (int32_t)WD_ALIGNED_UP(num, WD_CONF_DMA_ALIGNMENT_SIZE));
 #if WD_ADC_CH4_ENABLE
-        SCB_CleanDCache_by_Addr(
+        WD_DCACHE_CLEAN(
             (uint32_t *)ch4_buf,
             (int32_t)WD_ALIGNED_UP(num, WD_CONF_DMA_ALIGNMENT_SIZE)); // ch4 아직 사용 안함
 #endif

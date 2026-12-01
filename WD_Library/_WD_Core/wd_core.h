@@ -77,7 +77,7 @@
 #define RTE_PLATFORM_CIRCULAR_BUFFER 1
 #endif
 
-/* ----------------------------------------------------------------------------- MCU (STM32H7 LL) / CMSIS */
+/* ----------------------------------------------------------------------------- MCU family (wd_mcu.h) / CMSIS */
 /* CMSIS-DSP : the library itself does not need it. Default 1 keeps arm_math.h available to application
  * code through wd.h; a project without CMSIS-DSP (e.g. a bootloader) sets WD_CONF_CMSIS_DSP 0 (2.0.1, request #7) */
 #ifndef WD_CONF_CMSIS_DSP
@@ -88,26 +88,7 @@
 #include "arm_const_structs.h"
 #endif
 
-#include "stm32h7xx.h"
-#include "stm32h7xx_ll_cortex.h"
-#include "stm32h7xx_ll_dma.h"
-#include "stm32h7xx_ll_gpio.h"
-#include "stm32h7xx_ll_bus.h"
-#include "stm32h7xx_ll_lpuart.h"
-#include "stm32h7xx_ll_usart.h"
-#include "stm32h7xx_ll_utils.h"
-#include "stm32h7xx_ll_pwr.h"
-#include "stm32h7xx_ll_system.h"
-#include "stm32h7xx_ll_exti.h"
-#if (RTE_PLATFORM_TIME_RTC)
-#include "stm32h7xx_ll_rtc.h"
-#endif
-#if (USE_FULL_ASSERT)
-#include "stm32_assert.h"
-#endif
-#include "stm32h7xx_hal_uart_ex.h"
-#include "stm32h7xx_hal_def.h"
-#include "core_cm7.h"
+#include "wd_mcu.h" /* STM32 family headers + capability flags (2.2.0) */
 
 /* ----------------------------------------------------------------------------- RTOS */
 #if (RTE_RTOS)

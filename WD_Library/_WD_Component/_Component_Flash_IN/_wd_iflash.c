@@ -8,7 +8,7 @@
  *      Author: doubled
  */
 
-#include "_wd_iflash.h"
+#include "_wd_iflash_port.h" /* family operations : _wd_iflash_<family>.c (2.2.0) */
 
 #if (RTE_COMPONENT_FLASH_INTERNAL)
 
@@ -27,9 +27,9 @@
 #define ROM_SECTOR_SIZE RTE_BLOCK_DEVICE_I_FLASH_ERASE_SECTOR_SIZE
 #endif
 
-// [PATCH] 섹터 버퍼 배치(권장: D2/D3). 링커에 .RAM_D2 섹션이 없다면 기본 RAM에 배치됨.
+// 섹터 버퍼 배치 : WD_IFLASH_BUF_SECTION (= WD_SECTION_DMA, H7 = .RAM_D2), wd_board.h 에서 재정의 가능
 #ifndef IFLASH_SECTOR_BUF_ATTR
-#define IFLASH_SECTOR_BUF_ATTR __attribute__((section(".RAM_D2")))
+#define IFLASH_SECTOR_BUF_ATTR WD_IFLASH_BUF_SECTION
 #endif
 static uint8_t s_sector_buf[ROM_SECTOR_SIZE] IFLASH_SECTOR_BUF_ATTR __attribute__((aligned(32)));
 
@@ -108,12 +108,12 @@ static inline uint16_t CRC16_stream_finish(uint16_t crc) {
 static inline void dc_clean_32(void *p, uint32_t len) {
     uintptr_t a = ((uintptr_t)p) & ~31u;
     uint32_t l = (uint32_t)((((uintptr_t)p + len) - a + 31u) & ~31u);
-    SCB_CleanDCache_by_Addr((void *)a, (int32_t)l);
+    WD_DCACHE_CLEAN((void *)a, (int32_t)l);
 }
 static inline void dc_inval_32(void *p, uint32_t len) {
     uintptr_t a = ((uintptr_t)p) & ~31u;
     uint32_t l = (uint32_t)((((uintptr_t)p + len) - a + 31u) & ~31u);
-    SCB_InvalidateDCache_by_Addr((void *)a, (int32_t)l);
+    WD_DCACHE_INVALIDATE((void *)a, (int32_t)l);
 }
 
 // 동일 뱅크 RWW 방지(간단히 IRQ off)
@@ -138,7 +138,7 @@ static wd_blockdev_instance_resources_t Block_Device_I_Flash_Resources = {
             .Name = "[MCU I-ROM]",
             .Addr = RTE_BLOCK_DEVICE_I_FLASH_ADDR,
             .Size = RTE_BLOCK_DEVICE_I_FLASH_SIZE,
-            .Program_Size = RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE, // 32B
+            .Program_Size = RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE, // H7 32B, L4 8B
             .Erase_Sector_Size = RTE_BLOCK_DEVICE_I_FLASH_ERASE_SECTOR_SIZE,
             .Erase_Block_Size = RTE_BLOCK_DEVICE_I_FLASH_ERASE_BLOCK_SIZE,
             .Erase_Block_Addr = RTE_BLOCK_DEVICE_I_FLASH_ERASE_BLOCK_ADDR,
@@ -170,99 +170,8 @@ static wd_blockdev_instance_resources_t Block_Device_I_Flash_Resources = {
 #define LOCAL_DRV (&wd_drv_block_device_i_flash)
 __USED static wd_blockdev_instance_resources_t *const LOCAL_RES = &Block_Device_I_Flash_Resources;
 
-// 은행/섹터 계산
-static uint32_t GetSector(uint32_t Address) {
-#define ADDR_FLASH_SECTOR_0_BANK1 ((uint32_t)0x08000000)
-#define ADDR_FLASH_SECTOR_1_BANK1 ((uint32_t)0x08020000)
-#define ADDR_FLASH_SECTOR_2_BANK1 ((uint32_t)0x08040000)
-#define ADDR_FLASH_SECTOR_3_BANK1 ((uint32_t)0x08060000)
-#define ADDR_FLASH_SECTOR_4_BANK1 ((uint32_t)0x08080000)
-#define ADDR_FLASH_SECTOR_5_BANK1 ((uint32_t)0x080A0000)
-#define ADDR_FLASH_SECTOR_6_BANK1 ((uint32_t)0x080C0000)
-#define ADDR_FLASH_SECTOR_7_BANK1 ((uint32_t)0x080E0000)
-#define ADDR_FLASH_SECTOR_0_BANK2 ((uint32_t)0x08100000)
-#define ADDR_FLASH_SECTOR_1_BANK2 ((uint32_t)0x08120000)
-#define ADDR_FLASH_SECTOR_2_BANK2 ((uint32_t)0x08140000)
-#define ADDR_FLASH_SECTOR_3_BANK2 ((uint32_t)0x08160000)
-#define ADDR_FLASH_SECTOR_4_BANK2 ((uint32_t)0x08180000)
-#define ADDR_FLASH_SECTOR_5_BANK2 ((uint32_t)0x081A0000)
-#define ADDR_FLASH_SECTOR_6_BANK2 ((uint32_t)0x081C0000)
-#define ADDR_FLASH_SECTOR_7_BANK2 ((uint32_t)0x081E0000)
-
-    if (((Address < ADDR_FLASH_SECTOR_1_BANK1) && (Address >= ADDR_FLASH_SECTOR_0_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_1_BANK2) && (Address >= ADDR_FLASH_SECTOR_0_BANK2))) {
-        return FLASH_SECTOR_0;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_2_BANK1) && (Address >= ADDR_FLASH_SECTOR_1_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_2_BANK2) && (Address >= ADDR_FLASH_SECTOR_1_BANK2))) {
-        return FLASH_SECTOR_1;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_3_BANK1) && (Address >= ADDR_FLASH_SECTOR_2_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_3_BANK2) && (Address >= ADDR_FLASH_SECTOR_2_BANK2))) {
-        return FLASH_SECTOR_2;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_4_BANK1) && (Address >= ADDR_FLASH_SECTOR_3_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_4_BANK2) && (Address >= ADDR_FLASH_SECTOR_3_BANK2))) {
-        return FLASH_SECTOR_3;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_5_BANK1) && (Address >= ADDR_FLASH_SECTOR_4_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_5_BANK2) && (Address >= ADDR_FLASH_SECTOR_4_BANK2))) {
-        return FLASH_SECTOR_4;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_6_BANK1) && (Address >= ADDR_FLASH_SECTOR_5_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_6_BANK2) && (Address >= ADDR_FLASH_SECTOR_5_BANK2))) {
-        return FLASH_SECTOR_5;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_7_BANK1) && (Address >= ADDR_FLASH_SECTOR_6_BANK1)) ||
-        ((Address < ADDR_FLASH_SECTOR_7_BANK2) && (Address >= ADDR_FLASH_SECTOR_6_BANK2))) {
-        return FLASH_SECTOR_6;
-    }
-    if (((Address < ADDR_FLASH_SECTOR_0_BANK2) && (Address >= ADDR_FLASH_SECTOR_7_BANK1)) ||
-        ((Address < FLASH_END) && (Address >= ADDR_FLASH_SECTOR_7_BANK2))) {
-        return FLASH_SECTOR_7;
-    }
-
-    WD_LOG_ERROR();
-    return FLASH_SECTOR_7;
-}
-
-static uint32_t GetBank(uint32_t Addr) {
-    if (IS_FLASH_PROGRAM_ADDRESS_BANK1(Addr)) {
-        return FLASH_BANK_1;
-    }
-    if (IS_FLASH_PROGRAM_ADDRESS_BANK2(Addr)) {
-        return FLASH_BANK_2;
-    }
-    WD_LOG_ERROR();
-    return FLASH_BANK_1;
-}
-
-/* Reading a flash word whose single-bit error was corrected sets SNECCERR of that bank, and the HAL
- * refuses to start an erase / program while an error flag of the bank is set (HAL_FLASH_GetError
- * 0x82000000 on bank 2). The data that was read is already corrected, so the flag is cleared right
- * before the operation. A double error (DBECCERR) means the data read is wrong : stays a failure.
- * (WD Library 2.0.1, request #1) */
-static int32_t flash_clear_read_ecc(uint32_t addr) {
-#if defined(DUAL_BANK)
-    if (GetBank(addr) == FLASH_BANK_2) {
-        if (__HAL_FLASH_GET_FLAG_BANK2(FLASH_FLAG_DBECCERR_BANK2)) {
-            WD_LOG_ERROR("double ECC error in bank 2 (0x%08lX)", addr);
-            return WD_CODE_ERROR;
-        }
-        __HAL_FLASH_CLEAR_FLAG_BANK2(FLASH_FLAG_SNECCERR_BANK2);
-        return WD_CODE_OK;
-    }
-#endif
-    if (__HAL_FLASH_GET_FLAG_BANK1(FLASH_FLAG_DBECCERR_BANK1)) {
-        WD_LOG_ERROR("double ECC error in bank 1 (0x%08lX)", addr);
-        return WD_CODE_ERROR;
-    }
-    __HAL_FLASH_CLEAR_FLAG_BANK1(FLASH_FLAG_SNECCERR_BANK1);
-    return WD_CODE_OK;
-}
-
 // ───────────────────────── CRC 보조 루틴들 ─────────────────────────
-static void sector_patch_crc(uint8_t *sec /*128KB*/) {
+static void sector_patch_crc(uint8_t *sec /* one driver sector */) {
     uint16_t crc = 0xFFFFu;
     const uint32_t N = ROM_SECTOR_SIZE - ROM_SECTOR_CRC_BYTES;
     uint32_t pos = 0, step = 1024;
@@ -279,7 +188,7 @@ static void sector_patch_crc(uint8_t *sec /*128KB*/) {
 // PATCH: “Erase 없이” 섹터 꼬리 4B만 쓰며 CRC를 마무리(가능할 때만 1회)
 static int32_t rom_finalize_sector_crc_light(uint32_t sector_base) {
     const uint32_t crc_tail_addr = ROM_SectorCRCAddr(sector_base);
-    const uint32_t flashword_base = crc_tail_addr & ~31u;
+    const uint32_t flashword_base = crc_tail_addr & ~(RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE - 1u);
     const uint32_t flashword_off = crc_tail_addr - flashword_base;
 
     // 기대 CRC 계산(섹터 전 구간, tail 4B 제외)
@@ -304,30 +213,18 @@ static int32_t rom_finalize_sector_crc_light(uint32_t sector_base) {
         return WD_CODE_ERROR; // 0->1 필요 → Erase 없이는 불가
     }
 
-    // tail이 포함된 32B 블록 RMW
-    uint8_t fw[32];
-    memcpy(fw, (void *)flashword_base, 32);
+    // tail이 포함된 프로그램 단위(H7 32B, L4 8B) RMW
+    uint8_t fw[RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE];
+    memcpy(fw, (void *)flashword_base, RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
     memcpy(fw + flashword_off, &crc_word, sizeof(crc_word));
 
     if (HAL_FLASH_Unlock() != HAL_OK) {
         return WD_CODE_ERROR;
     }
-#ifdef FLASH_FLAG_ALL_BANK1
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK2);
-#else
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC1 | FLASH_FLAG_ECCD1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC2 | FLASH_FLAG_ECCD2);
-#endif
-    dc_clean_32(fw, 32);
-    dc_inval_32((void *)flashword_base, 32);
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, flashword_base, (uint32_t)fw) != HAL_OK) {
+    wd_iflash_port_clear_flags();
+    dc_clean_32(fw, RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+    dc_inval_32((void *)flashword_base, RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+    if (wd_iflash_port_program(flashword_base, fw) != WD_CODE_OK) {
         HAL_FLASH_Lock();
         return WD_CODE_ERROR;
     }
@@ -380,10 +277,10 @@ static int32_t wd_iflash_program_one_sector_merged(uint32_t sector_base, uint32_
     // [PATCH-1] ★★★ 함수 시작부에 추가 (스냅샷 전) ★★★
     _Static_assert((ROM_SECTOR_SIZE & (ROM_SECTOR_SIZE - 1)) == 0,
                    "ROM_SECTOR_SIZE must be power-of-two");
-    _Static_assert(ROM_SECTOR_SIZE == 128 * 1024, "ROM_SECTOR_SIZE must be 128KB on H743");
+    _Static_assert((ROM_SECTOR_SIZE % RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE) == 0,
+                   "ROM_SECTOR_SIZE must be a whole number of program units");
 
-    if (!(IS_FLASH_PROGRAM_ADDRESS_BANK1(sector_base) ||
-          IS_FLASH_PROGRAM_ADDRESS_BANK2(sector_base))) {
+    if (!wd_iflash_port_address_valid(sector_base)) {
         WD_LOG_ERROR("sector_base(0x%08lX) not in FLASH", sector_base);
         return WD_CODE_ERROR_PARAMETER;
     }
@@ -432,29 +329,15 @@ static int32_t wd_iflash_program_one_sector_merged(uint32_t sector_base, uint32_
     sector_patch_crc(s_sector_buf);
 
     // 3) 섹터 Erase
-    FLASH_EraseInitTypeDef ei = {0};
-    uint32_t se = 0;
-    ei.TypeErase = FLASH_TYPEERASE_SECTORS;
-    ei.VoltageRange = FLASH_VOLTAGE_RANGE_3;
-    ei.Banks = GetBank(sector_base);
-    ei.Sector = GetSector(sector_base);
-    ei.NbSectors = 1;
-    if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
-        return WD_CODE_ERROR;
-    }
-    if (HAL_FLASHEx_Erase(&ei, &se) != HAL_OK) {
+    if (wd_iflash_port_erase(sector_base) != WD_CODE_OK) {
         return WD_CODE_ERROR;
     }
 
-    // 4) 섹터 전체 재프로그램 (32B 단위)
-    for (uint32_t prog_off = 0; prog_off < ROM_SECTOR_SIZE; prog_off += 32) {
-        dc_clean_32(s_sector_buf + prog_off, 32);
-        dc_inval_32((void *)(sector_base + prog_off), 32);
-        if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
-            return WD_CODE_ERROR;
-        }
-        if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, sector_base + prog_off,
-                              (uint32_t)(s_sector_buf + prog_off)) != HAL_OK) {
+    // 4) 섹터 전체 재프로그램 (프로그램 단위)
+    for (uint32_t prog_off = 0; prog_off < ROM_SECTOR_SIZE; prog_off += RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE) {
+        dc_clean_32(s_sector_buf + prog_off, RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+        dc_inval_32((void *)(sector_base + prog_off), RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+        if (wd_iflash_port_program(sector_base + prog_off, s_sector_buf + prog_off) != WD_CODE_OK) {
             return WD_CODE_ERROR;
         }
     }
@@ -473,8 +356,7 @@ static int32_t wd_iflash_program_one_sector_merged(uint32_t sector_base, uint32_
 // CRC 예약 없이 실제 데이터로 취급한다. 요청 범위 밖의 나머지 섹터 바이트는 지운 상태(0xFF)로 남는다.
 static int32_t program_one_sector_raw(uint32_t sector_base, uint32_t wr_start,
                                       const uint8_t *wr_data, uint32_t wr_len) {
-    if (!(IS_FLASH_PROGRAM_ADDRESS_BANK1(sector_base) ||
-          IS_FLASH_PROGRAM_ADDRESS_BANK2(sector_base))) {
+    if (!wd_iflash_port_address_valid(sector_base)) {
         WD_LOG_ERROR("sector_base(0x%08lX) not in FLASH", sector_base);
         return WD_CODE_ERROR_PARAMETER;
     }
@@ -484,28 +366,14 @@ static int32_t program_one_sector_raw(uint32_t sector_base, uint32_t wr_start,
         memcpy(s_sector_buf + (wr_start - sector_base), wr_data, wr_len);
     }
 
-    FLASH_EraseInitTypeDef ei = {0};
-    uint32_t se = 0;
-    ei.TypeErase = FLASH_TYPEERASE_SECTORS;
-    ei.VoltageRange = FLASH_VOLTAGE_RANGE_3;
-    ei.Banks = GetBank(sector_base);
-    ei.Sector = GetSector(sector_base);
-    ei.NbSectors = 1;
-    if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
-        return WD_CODE_ERROR;
-    }
-    if (HAL_FLASHEx_Erase(&ei, &se) != HAL_OK) {
+    if (wd_iflash_port_erase(sector_base) != WD_CODE_OK) {
         return WD_CODE_ERROR;
     }
 
-    for (uint32_t off = 0; off < ROM_SECTOR_SIZE; off += 32) {
-        dc_clean_32(s_sector_buf + off, 32);
-        dc_inval_32((void *)(sector_base + off), 32);
-        if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
-            return WD_CODE_ERROR;
-        }
-        if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, sector_base + off,
-                              (uint32_t)(s_sector_buf + off)) != HAL_OK) {
+    for (uint32_t off = 0; off < ROM_SECTOR_SIZE; off += RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE) {
+        dc_clean_32(s_sector_buf + off, RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+        dc_inval_32((void *)(sector_base + off), RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+        if (wd_iflash_port_program(sector_base + off, s_sector_buf + off) != WD_CODE_OK) {
             return WD_CODE_ERROR;
         }
     }
@@ -546,23 +414,8 @@ int32_t wd_iflash_write_raw(uint32_t addr, const void *data, uint32_t num) {
         goto __end_raw__;
     }
 
-#ifdef FLASH_FLAG_ALL_BANK1
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK2);
-#else
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC1 | FLASH_FLAG_ECCD1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC2 | FLASH_FLAG_ECCD2);
-#endif
-    while (FLASH->SR1 & FLASH_SR_BSY) {
-    }
-    while (FLASH->SR2 & FLASH_SR_BSY) {
-    }
+    wd_iflash_port_clear_flags();
+    wd_iflash_port_wait_idle();
 
     FLASH_CRIT_ENTER();
 
@@ -644,7 +497,7 @@ static int32_t block_device_i_flash_power_control(wd_power_state_t state) {
             return (WD_CODE_OK);
         }
 
-        // PATCH: 섹터 스냅샷용 128KB 버퍼 사용
+        // 섹터 스냅샷 버퍼 (드라이버 섹터 크기 : H7 128KB, L4 2KB 기본)
         LOCAL_RES->Info->Xfer.Buf = s_sector_buf;
         LOCAL_RES->Info->Xfer.Buf_Size = sizeof(s_sector_buf);
 
@@ -694,23 +547,8 @@ static int32_t block_device_i_flash_write(uint32_t addr, const void *data, uint3
         goto __end__;
     }
 
-#ifdef FLASH_FLAG_ALL_BANK1
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK2);
-#else
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC1 | FLASH_FLAG_ECCD1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC2 | FLASH_FLAG_ECCD2);
-#endif
-    while (FLASH->SR1 & FLASH_SR_BSY) {
-    }
-    while (FLASH->SR2 & FLASH_SR_BSY) {
-    }
+    wd_iflash_port_clear_flags();
+    wd_iflash_port_wait_idle();
 
     FLASH_CRIT_ENTER(); // 동일 뱅크 RDERR 회피
 
@@ -819,23 +657,8 @@ static int32_t block_device_i_flash_erase(uint32_t addr, const uint8_t data, uin
         goto __end2__;
     }
 
-#ifdef FLASH_FLAG_ALL_BANK1
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_BANK2);
-#else
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC1 | FLASH_FLAG_ECCD1);
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPERR | FLASH_FLAG_PROGERR | FLASH_FLAG_WRPERR |
-                           FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR | FLASH_FLAG_PGSERR |
-                           FLASH_FLAG_MISERR | FLASH_FLAG_FASTERR | FLASH_FLAG_RDERR |
-                           FLASH_FLAG_OPTVERR | FLASH_FLAG_ECCC2 | FLASH_FLAG_ECCD2);
-#endif
-    while (FLASH->SR1 & FLASH_SR_BSY) {
-    }
-    while (FLASH->SR2 & FLASH_SR_BSY) {
-    }
+    wd_iflash_port_clear_flags();
+    wd_iflash_port_wait_idle();
 
     FLASH_CRIT_ENTER();
 
@@ -864,31 +687,15 @@ static int32_t block_device_i_flash_erase(uint32_t addr, const uint8_t data, uin
 
         sector_patch_crc(s_sector_buf);
 
-        FLASH_EraseInitTypeDef ei = {0};
-        uint32_t se = 0;
-        ei.TypeErase = FLASH_TYPEERASE_SECTORS;
-        ei.VoltageRange = FLASH_VOLTAGE_RANGE_3;
-        ei.Banks = GetBank(sector_base);
-        ei.Sector = GetSector(sector_base);
-        ei.NbSectors = 1;
-        if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
-            ret = WD_CODE_ERROR;
-            break;
-        }
-        if (HAL_FLASHEx_Erase(&ei, &se) != HAL_OK) {
+        if (wd_iflash_port_erase(sector_base) != WD_CODE_OK) {
             ret = WD_CODE_ERROR;
             break;
         }
 
-        for (uint32_t off = 0; off < ROM_SECTOR_SIZE; off += 32) {
-            dc_clean_32(s_sector_buf + off, 32);
-            dc_inval_32((void *)(sector_base + off), 32);
-            if (flash_clear_read_ecc(sector_base) != WD_CODE_OK) {
-                ret = WD_CODE_ERROR;
-                break;
-            }
-            if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, sector_base + off,
-                                  (uint32_t)(s_sector_buf + off)) != HAL_OK) {
+        for (uint32_t off = 0; off < ROM_SECTOR_SIZE; off += RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE) {
+            dc_clean_32(s_sector_buf + off, RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+            dc_inval_32((void *)(sector_base + off), RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE);
+            if (wd_iflash_port_program(sector_base + off, s_sector_buf + off) != WD_CODE_OK) {
                 ret = WD_CODE_ERROR;
                 break;
             }

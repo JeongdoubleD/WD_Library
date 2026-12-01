@@ -752,9 +752,9 @@ static int32_t adc_ads127l01_control(uint32_t control, uint32_t arg, fpu_t value
         memset(LOCAL_RES->Info->Xfer.V_Buf, 0, LOCAL_RES->Info->Xfer.Num * WD_ADC_DATA_SIZE);
         memset(LOCAL_RES->Info->Xfer.I_Buf, 0, LOCAL_RES->Info->Xfer.Num * WD_ADC_DATA_SIZE);
 
-        SCB_CleanDCache_by_Addr((uint32_t *)LOCAL_RES->Info->Xfer.V_Buf,
+        WD_DCACHE_CLEAN((uint32_t *)LOCAL_RES->Info->Xfer.V_Buf,
                                 LOCAL_RES->Info->Xfer.Num * WD_ADC_DATA_SIZE);
-        SCB_CleanDCache_by_Addr((uint32_t *)LOCAL_RES->Info->Xfer.I_Buf,
+        WD_DCACHE_CLEAN((uint32_t *)LOCAL_RES->Info->Xfer.I_Buf,
                                 LOCAL_RES->Info->Xfer.Num * WD_ADC_DATA_SIZE);
 
         LL_DMA_SetMode(DMA1, LL_DMA_STREAM_6,
@@ -884,9 +884,9 @@ static int32_t adc_ads127l01_control(uint32_t control, uint32_t arg, fpu_t value
                            ? LOCAL_RES->Info->Xfer.Num
                            : WD_ARRAY_SIZE(LOCAL_RES->Info->V_Sample);
 
-        SCB_InvalidateDCache_by_Addr((uint32_t *)LOCAL_RES->Info->Xfer.V_Buf,
+        WD_DCACHE_INVALIDATE((uint32_t *)LOCAL_RES->Info->Xfer.V_Buf,
                                      LOCAL_RES->Info->Xfer.Num * WD_ADC_DATA_SIZE);
-        SCB_InvalidateDCache_by_Addr((uint32_t *)LOCAL_RES->Info->Xfer.I_Buf,
+        WD_DCACHE_INVALIDATE((uint32_t *)LOCAL_RES->Info->Xfer.I_Buf,
                                      LOCAL_RES->Info->Xfer.Num * WD_ADC_DATA_SIZE);
 
         v_buf = LOCAL_RES->Info->Xfer.V_Buf;

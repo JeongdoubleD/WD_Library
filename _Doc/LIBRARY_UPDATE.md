@@ -70,4 +70,7 @@ include 경로로 사용해 아래를 확인한다.
    (`!` 표시 변형은 실패가 정상 : COMPLIANCE.md 알려진 결함 또는 `wd_config_check.h` 음성 시험)
 5. 기준 프로젝트에 넣어 전체 링크 (ELF 생성) : RAM/Flash 사용량 변화 확인
 6. 동작 변경이 있으면 CHANGELOG "동작 변경" 에 기록하고 보드 시험
+7. 다른 MCU 계열 (2.2.0) : 같은 검사를 계열마다 `--family <h7|l4> -r <그 계열 CubeMX 프로젝트> -c Boards/<보드>` 로.
+   H7 이 아니면 `--no-template` (Template 은 H7 기준 프로젝트용), 설정 조합은 그 계열에 해당하는 변형만 지정.
+   `--deps` 외부 심볼에 다른 계열의 이름(H7 의 `hfdcan1`, `HAL_RCCEx_GetD3PCLK1Freq` 등)이 없어야 한다
 

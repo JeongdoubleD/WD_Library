@@ -16,6 +16,8 @@
 #    --deps        list external symbols required by the library (nm)
 #    --core        compile the core (_WD_Core) alone with only the core include path (isolation check)
 #    --headers     compile every header alone, twice (self-contained + include guard, GEN-M-021)
+#    --family h7|l4  MCU family of the reference project (default h7, table : _Tools/wd_family.sh)
+#    --device <def>  CMSIS device define (default per family, e.g. STM32H743xx / STM32L496xx)
 #
 #  toolchain : arm-none-eabi-gcc in PATH, or ARM_GCC_BIN=<dir containing arm-none-eabi-gcc>
 # =====================================================================================================
@@ -36,6 +38,8 @@ while [ $# -gt 0 ]; do
         --deps) DEPS=1; shift ;;
         --core) CORE=1; TEMPLATE=0; shift ;;
         --headers) HEADERS=1; shift ;;
+        --family) export WD_FAMILY="$2"; shift 2 ;;
+        --device) export WD_DEVICE="$2"; shift 2 ;;
         *) echo "unknown option : $1"; exit 2 ;;
     esac
 done
@@ -49,8 +53,9 @@ GCC="arm-none-eabi-gcc"; NM="arm-none-eabi-nm"
 if [ -n "$BIN" ]; then GCC="$BIN/arm-none-eabi-gcc"; NM="$BIN/arm-none-eabi-nm"; fi
 command -v "$GCC" >/dev/null 2>&1 || [ -x "$GCC" ] || [ -x "$GCC.exe" ] || { echo "error : $GCC not found"; exit 2; }
 
-CPU="-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -mthumb"
-DEFS="-DDEBUG -DARM_MATH_CM4 -DUSE_HAL_DRIVER -DSTM32H743xx -DUSE_PWR_LDO_SUPPLY"
+. "$ROOT/_Tools/wd_family.sh"
+CPU="$WD_CPU"
+DEFS="$WD_DEFS"
 WARN="-Wall"
 [ $STRICT -eq 1 ] && WARN="$WARN -Wextra -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes"
 [ $WERROR -eq 1 ] && WARN="$WARN -Werror"
@@ -68,10 +73,7 @@ else
         case "$d" in *_WD_Third_Party*) INC="$INC -isystem $d" ;; *) INC="$INC -I$d" ;; esac
     done < <(find "$ROOT/WD_Library" -type d ! -path '*_WD_Config_Template*')
 fi
-for d in Core/Inc Drivers/STM32H7xx_HAL_Driver/Inc Drivers/STM32H7xx_HAL_Driver/Inc/Legacy \
-         Middlewares/Third_Party/FreeRTOS/Source/include Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 \
-         Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
-         Drivers/CMSIS/Device/ST/STM32H7xx/Include Drivers/CMSIS/Include Drivers/CMSIS/DSP/Include; do
+for d in $WD_SDK_DIRS; do
     INC="$INC -isystem $REF/$d"
 done
 

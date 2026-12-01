@@ -350,8 +350,12 @@ void Device_Initialization(void) /// ************************************ ■ De
 
     MPU_Config();
 
+#if (WD_MCU_HAS_ICACHE)
     SCB_EnableICache();
+#endif
+#if (WD_MCU_HAS_DCACHE)
     SCB_EnableDCache();
+#endif
 
     /* Initialize all configured peripherals : the MX_xxx_Init() functions CubeMX generates for the board (reference board list) */
 #if (RTE_COMPONENT_ADC_STM32H743XI)

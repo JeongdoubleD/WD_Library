@@ -11,7 +11,8 @@
 
 | 보드 | MCU | 설명 |
 |---|---|---|
-| [STM32H743XI_Ref](STM32H743XI_Ref/) | STM32H743XI | 라이브러리 개발에 사용한 기준 보드 (모든 모듈 사용) |
+| [STM32H743XI_Ref](STM32H743XI_Ref/) | STM32H743XI | 라이브러리 개발에 사용한 기준 보드 (모든 모듈 사용, 보드 시험) |
+| [STM32L496ZG_Generic](STM32L496ZG_Generic/) | STM32L496ZG | L4 계열 예시 설정 (빌드 검증만, 실제 보드 없음) |
 
 ## 사용
 
@@ -20,10 +21,11 @@
 
 ## 새 보드 추가
 
-1. `WD_Library/_WD_Config_Template/` 을 `Boards/<보드명>/` 으로 복사 (보드명 : `<MCU>_<보드>`, 예 `STM32H743ZI_Nucleo`)
+1. 같은 MCU 계열의 보드 폴더(없으면 `WD_Library/_WD_Config_Template/`)를 `Boards/<보드명>/` 으로 복사
+   (보드명 : `<MCU>_<보드>`, 예 `STM32H743ZI_Nucleo`). 지원 계열이 아니면 `_Doc/PORTING.md` "새 MCU 계열"
 2. `wd_config.h` : 보드에 없는 모듈은 `RTE_xxx 0`
 3. `wd_board.h` : CubeMX 핸들 이름이 다르면 `RTE_..._HANDLE` 재정의, 핀맵을 실제 배선으로 변경
 4. `wd_memory_map.h` : Flash / NVM 크기와 배치
-5. 검증 : `_Tools/wd_build_check.sh -r <보드 CubeMX 프로젝트> -c Boards/<보드명> --strict --werror --headers`,
-   `_Tools/wd_module_check.sh -r <...> -c Boards/<보드명>`
+5. 검증 : `_Tools/wd_build_check.sh --family <h7|l4> -r <보드 CubeMX 프로젝트> -c Boards/<보드명> --strict --werror --headers`,
+   `_Tools/wd_module_check.sh --family <...> -r <...> -c Boards/<보드명>` (H7 이 아니면 `--no-template`)
 6. 이 파일의 보드 표에 추가

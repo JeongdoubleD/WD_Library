@@ -89,7 +89,35 @@ void App_Process(wd_reg_timer_t *timer)
 }
 ```
 
-## 6. 확인 체크리스트
+## 6. 다른 STM32 계열 (MCU 포트)
+
+지원 계열 : **H7** (기준 보드, 보드 시험), **L4** (`Boards/STM32L496ZG_Generic`, 빌드 검증).
+계열은 CubeMX `main.h` 가 포함하는 CMSIS 헤더의 계열 매크로(`STM32H7`, `STM32L4` ...)로 자동 선택된다 (`_WD_Core/wd_mcu.h`).
+
+| 계열에 따라 다른 것 | 위치 |
+|---|---|
+| HAL / LL 헤더, 기능 플래그 (`WD_MCU_HAS_DCACHE / DWT / FDCAN / QUADSPI` ...) | `_WD_Core/wd_mcu.h` |
+| D-Cache 처리 (`WD_DCACHE_xxx`, 캐시 없는 코어는 아무것도 안 함) | `_WD_Core/wd_mcu.h` |
+| DMA 버퍼 배치 (`WD_SECTION_DMA` : H7 `.RAM_D2`, 그 밖 기본 배치) | `_WD_Core/wd_mcu.h`, 보드에서 재정의 가능 |
+| SPI / QUADSPI 클럭, SPI 리셋 (인스턴스 기준) | `_WD_Core/_wd_mcu.c` |
+| 내부 Flash 지우기 / 쓰기 / 플래그 | `_Component_Flash_IN/_wd_iflash_<계열>.c` (`_wd_iflash_port.h`) |
+| 특정 계열·주변장치 전용 모듈 (AD4134 / ADS127L / SDRAM = H7, CAN = FDCAN, NOR = QUADSPI, Protocol_Factory = USART v2) | `_WD_Include/wd_config_check.h` 가 `#error` 로 알림 |
+
+**새 계열 추가 순서**
+
+1. `wd_mcu.h` : 계열 블록 추가 (`#elif defined(STM32xx)` + HAL / LL 헤더)
+2. `_wd_mcu.c` : SPI / QUADSPI 클럭과 SPI 리셋의 계열 분기
+3. `_Component_Flash_IN/_wd_iflash_<계열>.c` : `_wd_iflash_l4.c` 를 복사해 지우기 / 쓰기 / 플래그 5개 함수 구현,
+   `_wd_iflash.h` 에 지우기·쓰기 단위 블록 추가
+4. `Boards/<MCU>_<보드>/` : 설정 3종 (핸들, 핀, 메모리 맵)
+5. `_Tools/wd_family.sh` : CPU / FPU 옵션, 기본 device define, HAL 폴더 이름
+6. 검증 : `wd_build_check.sh --family <계열> -r <CubeMX 프로젝트> -c Boards/<보드> --no-template --strict --werror --headers --deps`,
+   `wd_config_matrix.sh` / `wd_module_check.sh` 도 같은 옵션. `--deps` 의 외부 심볼에 다른 계열 이름이 없어야 한다
+
+`Template/Core/_System` 은 H7 기준 보드 프로젝트용이다 (클럭, MPU, CubeMX 초기화 함수 이름). 다른 계열은 CubeMX 가 만든
+`main.c` 의 초기화를 유지하고 `_main.c` / `_Thread.c` 의 라이브러리 초기화 부분만 옮긴다.
+
+## 7. 확인 체크리스트
 
 - [ ] 빌드 경고/에러 확인 (라이브러리 코드 경고 0, 에러 0)
 - [ ] 부팅 로고에 `WD Library x.y.z` 출력 확인

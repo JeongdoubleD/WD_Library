@@ -11,6 +11,9 @@
 #  usage : _Tools/wd_config_matrix.sh -r <ref_cubemx_project> [-c <config_dir>] [-o <out_dir>] [-j <jobs>] [--strict] [--werror] [--headers] [variant ...]
 #    --headers : also compile every library header alone (twice) in each variant - a header of a switched-off
 #                module must still compile (2.0.1)
+#    --no-template   WD_Library only (Template/Core/_System is written for the reference H7 project)
+#    --family h7|l4  MCU family of the reference project (default h7, table : _Tools/wd_family.sh)
+#    --device <def>  CMSIS device define (default per family, e.g. STM32H743xx / STM32L496xx)
 #  toolchain : arm-none-eabi-gcc in PATH, or ARM_GCC_BIN=<dir>
 # =====================================================================================================
 set -u
@@ -49,7 +52,7 @@ mcp23017            | RTE_COMPONENT_IO_EXPANDER=1 RTE_COMPONENT_IO_EXPANDER_MCP2
 '
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REF=""; CFG="$ROOT/WD_Library/_WD_Config_Template"; OUT="$ROOT/_build_check/matrix"; JOBS=8; ONLY=""; STRICT=0; WERROR=0; HEADERS=0
+REF=""; CFG="$ROOT/WD_Library/_WD_Config_Template"; OUT="$ROOT/_build_check/matrix"; JOBS=8; ONLY=""; STRICT=0; WERROR=0; HEADERS=0; TEMPLATE=1
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -60,6 +63,9 @@ while [ $# -gt 0 ]; do
         --strict) STRICT=1; shift ;;
         --werror) WERROR=1; shift ;;
         --headers) HEADERS=1; shift ;;
+        --no-template) TEMPLATE=0; shift ;;
+        --family) export WD_FAMILY="$2"; shift 2 ;;
+        --device) export WD_DEVICE="$2"; shift 2 ;;
         *) ONLY="$ONLY $1"; shift ;;
     esac
 done
@@ -71,8 +77,8 @@ BIN="${ARM_GCC_BIN:-}"
 GCC="arm-none-eabi-gcc"; [ -n "$BIN" ] && GCC="$BIN/arm-none-eabi-gcc"
 export GCC
 
-FLAGS="-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -mthumb -std=gnu11 -O0 -ffunction-sections -fdata-sections \
--DDEBUG -DARM_MATH_CM4 -DUSE_HAL_DRIVER -DSTM32H743xx -DUSE_PWR_LDO_SUPPLY"
+. "$ROOT/_Tools/wd_family.sh"
+FLAGS="$WD_CPU -std=gnu11 -O0 -ffunction-sections -fdata-sections $WD_DEFS"
 WARN="-Wall"
 [ $STRICT -eq 1 ] && WARN="$WARN -Wextra -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes"
 [ $WERROR -eq 1 ] && WARN="$WARN -Werror"
@@ -81,14 +87,12 @@ LIBINC="-I$ROOT/Template/Core/_System"
 while IFS= read -r d; do
     case "$d" in *_WD_Third_Party*) LIBINC="$LIBINC -isystem $d" ;; *) LIBINC="$LIBINC -I$d" ;; esac
 done < <(find "$ROOT/WD_Library" -type d ! -path '*_WD_Config_Template*')
-for d in Core/Inc Drivers/STM32H7xx_HAL_Driver/Inc Drivers/STM32H7xx_HAL_Driver/Inc/Legacy \
-         Middlewares/Third_Party/FreeRTOS/Source/include Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 \
-         Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
-         Drivers/CMSIS/Device/ST/STM32H7xx/Include Drivers/CMSIS/Include Drivers/CMSIS/DSP/Include; do
+for d in $WD_SDK_DIRS; do
     LIBINC="$LIBINC -isystem $REF/$d"
 done
-SOURCES="$(find "$ROOT/WD_Library" "$ROOT/Template/Core/_System" -name '*.c' ! -path '*_WD_Config_Template*')"
-HEADERS_LIST="$(find "$ROOT/WD_Library" "$ROOT/Template/Core/_System" -name '*.h' ! -path '*_WD_Config_Template*' ! -path '*_WD_Third_Party*')"
+SRC_ROOTS="$ROOT/WD_Library"; [ $TEMPLATE -eq 1 ] && SRC_ROOTS="$SRC_ROOTS $ROOT/Template/Core/_System"
+SOURCES="$(find $SRC_ROOTS -name '*.c' ! -path '*_WD_Config_Template*')"
+HEADERS_LIST="$(find $SRC_ROOTS -name '*.h' ! -path '*_WD_Config_Template*' ! -path '*_WD_Third_Party*')"
 
 rm -rf "$OUT"; mkdir -p "$OUT"
 total=0; bad=0

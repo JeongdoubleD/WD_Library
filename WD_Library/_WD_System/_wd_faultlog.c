@@ -10,7 +10,6 @@
 
 
 #include "wd.h"
-#include "stm32h7xx.h"
 #include <stdio.h>
 
 volatile fault_log_t wd_faultlog_data __attribute__((section(".noinit")));

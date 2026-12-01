@@ -10,8 +10,33 @@
  *  #error instead of failing later inside a module.
  *  _Tools/wd_config_matrix.sh builds the supported combinations.
  ******************************************************************************/
+/* included by wd.h after wd_core.h; included alone it pulls wd_core.h first (config + MCU flags) */
+#include "wd_core.h"
+
 #ifndef WD_INCLUDE_WD_CONFIG_CHECK_H
 #define WD_INCLUDE_WD_CONFIG_CHECK_H
+
+/* ----------------------------------------------------------------------------- MCU family (wd_mcu.h, 2.2.0)
+ * Modules written for one family's registers, or for a peripheral this MCU does not have.
+ * Porting a module to the family removes its rule (PORTING.md "새 MCU 계열"). */
+#if !(WD_MCU_HAS_DWT)
+#error "WD core : the us time base (and soft SPI / I2C timing) needs the DWT cycle counter (Cortex-M3 or above)"
+#endif
+#if ((RTE_COMPONENT_ADC_AD4134) || (RTE_COMPONENT_ADC_ADS127)) && !(WD_MCU_FAMILY_H7)
+#error "RTE_COMPONENT_ADC_AD4134 / ADS127 : written for the STM32H7 SPI / DMA registers - set them to 0 on this MCU family"
+#endif
+#if (RTE_COMPONENT_SDRAM) && !(WD_MCU_FAMILY_H7)
+#error "RTE_COMPONENT_SDRAM : the IS42S32800G driver uses the STM32H7 FMC SDRAM controller and MDMA - set it to 0 on this MCU family"
+#endif
+#if (RTE_COMPONENT_CAN) && !(WD_MCU_HAS_FDCAN)
+#error "RTE_COMPONENT_CAN : the CAN component uses FDCAN (CAN FD 64-byte frames); this MCU has no FDCAN - set RTE_COMPONENT_CAN / RTE_SERVICE_NET_CAN to 0"
+#endif
+#if ((RTE_COMPONENT_NVM_NOR_FLASH) || (RTE_COMPONENT_NVM_NAND_FLASH)) && !(WD_MCU_HAS_QUADSPI)
+#error "RTE_COMPONENT_NVM_NOR_FLASH / NAND_FLASH : the drivers use QUADSPI (HAL_QSPI); this MCU has none (OCTOSPI families need a port)"
+#endif
+#if (RTE_COMPONENT_PROTOCOL_FACTORY) && !defined(USART_ICR_ORECF)
+#error "RTE_COMPONENT_PROTOCOL_FACTORY : uses the USART ISR / ICR registers (STM32 USART v2 : F0/F3/F7/G/H7/L4/U5); this MCU has the older USART"
+#endif
 
 /* ----------------------------------------------------------------------------- drivers needed by components */
 #if ((RTE_COMPONENT_ADC_AD4134) || (RTE_COMPONENT_ADC_ADS127) || (RTE_COMPONENT_DDS) || \

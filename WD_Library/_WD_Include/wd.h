@@ -104,10 +104,8 @@
 #include "_wd_ad5235.h"
 #endif
 
-#if (RTE_COMPONENT_DDS)
-#if (RTE_COMPONENT_IO_EXPANDER_MCP23017)
+#if (RTE_COMPONENT_IO_EXPANDER_MCP23017) /* 2.2.0 : no longer only with RTE_COMPONENT_DDS */
 #include "_wd_mcp23017.h"
-#endif
 #endif
 
 #if (RTE_COMPONENT_FLASH_INTERNAL)

@@ -429,9 +429,7 @@ static int32_t block_device_nand_flash_power_control(wd_power_state_t state) {
 
         /* Re-initialize QSPI with calculated prescaler */
         {
-            uint32_t hclkFreq = HAL_RCC_GetHCLKFreq();
-            uint32_t prescaler = (RCC->D1CFGR & RCC_D1CFGR_HPRE) >> RCC_D1CFGR_HPRE_Pos;
-            uint32_t apbclk = (prescaler >= 8) ? (hclkFreq >> (prescaler - 7)) : hclkFreq;
+            uint32_t apbclk = wd_mcu_qspi_clock_hz(); /* family clock tree : _wd_mcu.c (2.2.0) */
             uint32_t desiredFreq = 20000000u;
             uint32_t calcPrescaler = ((apbclk * 2) / desiredFreq) - 1;
 

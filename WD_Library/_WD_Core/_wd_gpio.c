@@ -42,6 +42,20 @@ static wd_gpio_st_port_t Get_GPIO_Port(uint32_t idx) {
         return (WD_GPIO_PORT_G);
     case 7:
         return (WD_GPIO_PORT_H);
+        /* ports I..K : only on devices that have them (H7 up to K, L496 up to I). Before 2.2.0 these
+         * pins returned NULL and wd_gpio_config / write silently did nothing. */
+#if defined(GPIOI)
+    case 8:
+        return (GPIOI);
+#endif
+#if defined(GPIOJ)
+    case 9:
+        return (GPIOJ);
+#endif
+#if defined(GPIOK)
+    case 10:
+        return (GPIOK);
+#endif
     }
 }
 

@@ -1,6 +1,6 @@
 # WD Library
 
-STM32H7 (Cortex-M7) 용 재사용 드라이버·플랫폼 라이브러리. 여러 프로젝트가 같은 코드를 쓰고, 고친 내용을 다시 라이브러리로 모은다.
+STM32 (Cortex-M) 용 재사용 드라이버·플랫폼 라이브러리. 지원 계열 : H7 (기준 보드), L4. 여러 프로젝트가 같은 코드를 쓰고, 고친 내용을 다시 라이브러리로 모은다.
 
 - **레이어 분리** : Core → Drivers → Component → Service. 상위가 하위만 참조하고, 라이브러리는 애플리케이션을 직접 참조하지 않는다
 - **기능 선택** : `wd_config.h` 의 `RTE_xxx` 스위치로 필요한 모듈만 빌드 (끈 모듈은 전부 `#if` 로 빠짐)
@@ -11,7 +11,7 @@ STM32H7 (Cortex-M7) 용 재사용 드라이버·플랫폼 라이브러리. 여�
 | 항목 | |
 |---|---|
 | 버전 | `WD_Library/_WD_Core/wd_version.h` (Semantic Versioning), 변경 이력 [CHANGELOG.md](CHANGELOG.md) |
-| 대상 | STM32H7 + STM32CubeH7 HAL, FreeRTOS (CMSIS-RTOS2), GCC (STM32CubeIDE) |
+| 대상 | STM32H7 / STM32L4 + STM32Cube HAL, FreeRTOS (CMSIS-RTOS2), GCC (STM32CubeIDE). 계열 추가 : `_Doc/PORTING.md` 6장 |
 | 라이선스 | **MIT** ([LICENSE](LICENSE)). 일부 서드파티 코드는 원래 라이선스 → [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 ## 1. 폴더 구조
@@ -19,7 +19,7 @@ STM32H7 (Cortex-M7) 용 재사용 드라이버·플랫폼 라이브러리. 여�
 ```
 WD_Library/                        (저장소)
 ├─ WD_Library/                     ★ 라이브러리 본체 : 프로젝트에 통째로 복사(또는 git subtree). 프로젝트에서 직접 수정하지 않음
-│  ├─ _WD_Core/                    필수 코어 : wd_core.h, wd_def.h, wd_version.h, 콘솔·로그(_wd_print), 시간(_wd_time),
+│  ├─ _WD_Core/                    필수 코어 : wd_core.h, wd_def.h, wd_version.h, wd_mcu.h(MCU 계열), 콘솔·로그(_wd_print), 시간(_wd_time),
 │  │                               GPIO, 버퍼(_wd_ringbuf, _wd_cbuf), RTOS 포트(_wd_os), 공통 인터페이스(_wd_if), 유틸(_wd_toolkit)
 │  ├─ _WD_Include/                 wd.h (우산 헤더 = 코어 + 켜진 모듈), wd_config_check.h (RTE 조합 검사)
 │  ├─ _WD_Config_Template/         새 보드용 설정 템플릿 3종 (wd_config.h / wd_board.h / wd_memory_map.h)
@@ -33,7 +33,8 @@ WD_Library/                        (저장소)
 │  │                               Net_Ethernet / Net_CAN (사용자 프로토콜 연결)
 │  └─ _WD_Third_Party/WIZnet_W6100 WIZnet io6Library 원본 + Port/ (README_WD.md)
 ├─ Boards/                         보드별 설정 3종 (Boards/README.md : 보드 목록, 새 보드 추가 방법)
-│  └─ STM32H743XI_Ref/             기준 보드
+│  ├─ STM32H743XI_Ref/             기준 보드 (H7)
+│  └─ STM32L496ZG_Generic/         L4 예시 설정 (빌드 검증)
 ├─ Template/Core/_System/          새 프로젝트 시작용 골격 (main, Thread, version) - 복사 후 프로젝트 소유
 ├─ _Doc/                           PORTING.md, LIBRARY_UPDATE.md, NAMING.md, COMPLIANCE.md, templates/
 ├─ _Tools/                         빌드 검증 스크립트
@@ -157,12 +158,13 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 - 필수 define : `USE_HAL_DRIVER STM32H743xx ARM_MATH_CM4`
 - CMSIS-DSP (`arm_math.h`, `libarm_cortexM4lf_math.a`), FreeRTOS + CMSIS-RTOS2
 - 다른 STM32H7 MCU 는 `STM32H7xxxx` define, CubeMX 헤더, `wd_board.h` 의 메모리 범위·핀맵을 맞춘다
+- 다른 계열 : `--family` 로 검증 도구의 CPU / define / HAL 경로 선택 (`_Tools/wd_family.sh`), 지원 범위는 `_Doc/PORTING.md` 6장
 
 검증 스크립트 (참조 CubeMX 프로젝트의 HAL / CMSIS / FreeRTOS 헤더 사용, `ARM_GCC_BIN=<툴체인 bin>` 또는 PATH) :
 
 | 스크립트 | 검사 |
 |---|---|
-| `_Tools/wd_build_check.sh -r <CubeMX 프로젝트> [-c <설정 폴더>] --strict --werror --headers --deps` | 전체 컴파일 경고 0, 헤더 단독·2회 include, 외부 심볼 목록 |
+| `_Tools/wd_build_check.sh [--family h7\|l4] -r <CubeMX 프로젝트> [-c <설정 폴더>] --strict --werror --headers --deps` | 전체 컴파일 경고 0, 헤더 단독·2회 include, 외부 심볼 목록 |
 | `_Tools/wd_module_check.sh -r <CubeMX 프로젝트>` | 4장 모듈별 단독 컴파일 + 숨은 의존 (nm) |
 | `_Tools/wd_config_matrix.sh -r <CubeMX 프로젝트> -j 8 --strict --werror --headers` | RTE 스위치 조합별 빌드 + 헤더 단독 컴파일 (`!` 변형은 실패가 정상) |
 

@@ -16,6 +16,35 @@
 
 
 /* board HAL mapping : default CubeMX names, override in wd_board.h */
+/* factory / Y-modem UART (board, 2.2.0) :
+ *   _UART_CHANNEL  print_hal channel that receives on this UART outside the download (1, 5 or 8 :
+ *                  channels with a receive ring, RTE_PLATFORM_PRINT_HAL_UARTn must be 1)
+ *   _UART_HANDLE   HAL handle of that UART (CubeMX : RX DMA in circular mode)
+ *   _UART_DMA_IRQ  IRQ of the RX DMA channel / stream (masked during the download, NDTR polling) */
+#ifndef RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL
+#define RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL 8
+#endif
+#ifndef RTE_SERVICE_PROTOCOL_FACTORY_UART_DMA_IRQ
+#if (WD_MCU_FAMILY_H7)
+#define RTE_SERVICE_PROTOCOL_FACTORY_UART_DMA_IRQ DMA2_Stream7_IRQn /* reference board */
+#elif (RTE_COMPONENT_PROTOCOL_FACTORY)
+#error "RTE_COMPONENT_PROTOCOL_FACTORY : define RTE_SERVICE_PROTOCOL_FACTORY_UART_DMA_IRQ (RX DMA IRQ of the factory UART) in wd_board.h"
+#endif
+#endif
+#define WD_FACTORY_PASTE3(a, b, c) a##b##c
+#define WD_FACTORY_X(a, b, c)      WD_FACTORY_PASTE3(a, b, c)
+#define WD_FACTORY_UART_RX_RING                                                                    \
+    WD_FACTORY_X(wd_print_hal_uart, RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL, _rx_ring)
+#define WD_FACTORY_UART_CLEAR()                                                                    \
+    WD_FACTORY_X(wd_print_hal_clear_uart, RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL, )()
+#define WD_FACTORY_UART_SIZE()                                                                     \
+    WD_FACTORY_X(wd_print_hal_uart, RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL, _size)()
+#if defined(USART_ISR_TXE_TXFNF) /* USART with FIFO (H7, ...) */
+#define WD_FACTORY_USART_ISR_TXE USART_ISR_TXE_TXFNF
+#else
+#define WD_FACTORY_USART_ISR_TXE USART_ISR_TXE
+#endif
+
 #ifndef RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE
 #define RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE (&huart8)
 #endif

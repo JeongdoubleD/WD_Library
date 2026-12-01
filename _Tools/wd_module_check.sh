@@ -8,6 +8,8 @@
 #  core / its dependencies / HAL / RTOS / libc / board handles (no hidden dependency).
 #
 #  usage : _Tools/wd_module_check.sh -r <ref_cubemx_project> [-c <config_dir>] [-o <out_dir>] [module ...]
+#    --family h7|l4  MCU family of the reference project (default h7, table : _Tools/wd_family.sh)
+#    --device <def>  CMSIS device define (default per family, e.g. STM32H743xx / STM32L496xx)
 #  toolchain : arm-none-eabi-gcc in PATH, or ARM_GCC_BIN=<dir>
 #
 #  The manifest below is the dependency table published in README.md (keep both in sync).
@@ -42,6 +44,8 @@ while [ $# -gt 0 ]; do
     case "$1" in
         -r) REF="$2"; shift 2 ;;
         -c) CFG="$2"; shift 2 ;;
+        --family) export WD_FAMILY="$2"; shift 2 ;;
+        --device) export WD_DEVICE="$2"; shift 2 ;;
         -o) OUT="$2"; shift 2 ;;
         *) ONLY="$ONLY $1"; shift ;;
     esac
@@ -54,13 +58,10 @@ BIN="${ARM_GCC_BIN:-}"
 GCC="arm-none-eabi-gcc"; NM="arm-none-eabi-nm"
 if [ -n "$BIN" ]; then GCC="$BIN/arm-none-eabi-gcc"; NM="$BIN/arm-none-eabi-nm"; fi
 
-FLAGS="-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -mthumb -std=gnu11 -O0 -ffunction-sections -fdata-sections \
--DDEBUG -DARM_MATH_CM4 -DUSE_HAL_DRIVER -DSTM32H743xx -DUSE_PWR_LDO_SUPPLY -Wall"
+. "$ROOT/_Tools/wd_family.sh"
+FLAGS="$WD_CPU -std=gnu11 -O0 -ffunction-sections -fdata-sections $WD_DEFS -Wall"
 BASE_INC="-I$CFG -I$LIB/_WD_Core"
-for d in Core/Inc Drivers/STM32H7xx_HAL_Driver/Inc Drivers/STM32H7xx_HAL_Driver/Inc/Legacy \
-         Middlewares/Third_Party/FreeRTOS/Source/include Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 \
-         Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
-         Drivers/CMSIS/Device/ST/STM32H7xx/Include Drivers/CMSIS/Include Drivers/CMSIS/DSP/Include; do
+for d in $WD_SDK_DIRS; do
     BASE_INC="$BASE_INC -I$REF/$d"
 done
 

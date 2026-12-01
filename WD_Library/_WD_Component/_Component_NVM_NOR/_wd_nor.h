@@ -18,6 +18,17 @@
 #ifndef RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE
 #define RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE (&hqspi)
 #endif
+/* QSPI IO2 (WP#) pin : driven high while the status register is written (board, 2.2.0).
+ * Default : CubeMX user label QSPI_FLASH_DQ2 and the alternate function of the reference board. */
+#ifndef RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT
+#define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT QSPI_FLASH_DQ2_GPIO_Port
+#endif
+#ifndef RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN
+#define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN QSPI_FLASH_DQ2_Pin
+#endif
+#ifndef RTE_COMPONENT_NVM_NOR_FLASH_DQ2_AF
+#define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_AF GPIO_AF9_QUADSPI
+#endif
 
 #if 1 // 토글
 
