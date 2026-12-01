@@ -16,11 +16,42 @@
 
 #if 1 // 토글
 
-#define RTE_BLOCK_DEVICE_I_FLASH_ADDR              ((uint32_t)FLASH_BASE)
-#define RTE_BLOCK_DEVICE_I_FLASH_SIZE              ((uint32_t)(2 * 1024 * 1024))
-#define RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE      (32u) // ★ 32 bytes
-#define RTE_BLOCK_DEVICE_I_FLASH_ERASE_SECTOR_SIZE FLASH_SECTOR_SIZE
-#define RTE_BLOCK_DEVICE_I_FLASH_ERASE_BLOCK_SIZE  FLASH_SECTOR_SIZE
+/* ----------------------------------------------------------------------------- family geometry (2.2.0)
+ *  WD_IFLASH_ERASE_UNIT   : smallest erasable area of the flash controller
+ *  WD_IFLASH_PROGRAM_UNIT : programming granularity (must be erased before programming)
+ *  WD_IFLASH_DEFAULT_SIZE : flash size used when wd_board.h does not set RTE_BLOCK_DEVICE_I_FLASH_SIZE
+ *  WD_IFLASH_BUF_SECTION  : placement of the sector snapshot buffer (DMA reachable RAM, wd_mcu.h)
+ *  Family operations : _wd_iflash_<family>.c (_wd_iflash_port.h) */
+#if (RTE_COMPONENT_FLASH_INTERNAL)
+#if (WD_MCU_FAMILY_H7)
+#define WD_IFLASH_ERASE_UNIT   FLASH_SECTOR_SIZE /* 128 KB sector */
+#define WD_IFLASH_PROGRAM_UNIT (32u)             /* flash word */
+#define WD_IFLASH_DEFAULT_SIZE ((uint32_t)(2 * 1024 * 1024))
+#define WD_IFLASH_BUF_SECTION  WD_SECTION_DMA
+#elif (WD_MCU_FAMILY_L4)
+#define WD_IFLASH_ERASE_UNIT   FLASH_PAGE_SIZE /* 2 KB page (4 KB on L4+) */
+#define WD_IFLASH_PROGRAM_UNIT (8u)            /* double word */
+#define WD_IFLASH_DEFAULT_SIZE ((uint32_t)(1024 * 1024))
+#define WD_IFLASH_BUF_SECTION  WD_SECTION_DMA
+#else
+#error "WD Library : internal flash (RTE_COMPONENT_FLASH_INTERNAL) has no port for this MCU family (_wd_iflash_<family>.c)"
+#endif
+#endif /* RTE_COMPONENT_FLASH_INTERNAL */
+
+/* driver sector : unit of the snapshot / merge write and of the sector CRC tail (last 4 bytes).
+ * Default = one erase unit. A larger value (whole number of erase units, power of two) groups
+ * erase units into one driver sector (more RAM for the snapshot buffer). */
+#ifndef WD_CONF_IFLASH_SECTOR_SIZE
+#define WD_CONF_IFLASH_SECTOR_SIZE WD_IFLASH_ERASE_UNIT
+#endif
+
+#define RTE_BLOCK_DEVICE_I_FLASH_ADDR ((uint32_t)FLASH_BASE)
+#ifndef RTE_BLOCK_DEVICE_I_FLASH_SIZE /* flash size of the device (wd_board.h) */
+#define RTE_BLOCK_DEVICE_I_FLASH_SIZE WD_IFLASH_DEFAULT_SIZE
+#endif
+#define RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_SIZE      WD_IFLASH_PROGRAM_UNIT
+#define RTE_BLOCK_DEVICE_I_FLASH_ERASE_SECTOR_SIZE WD_CONF_IFLASH_SECTOR_SIZE
+#define RTE_BLOCK_DEVICE_I_FLASH_ERASE_BLOCK_SIZE  WD_CONF_IFLASH_SECTOR_SIZE
 #define RTE_BLOCK_DEVICE_I_FLASH_ERASE_BLOCK_ADDR  0UL
 
 #define RTE_BLOCK_DEVICE_I_FLASH_PROGRAM_TIMEOUT      ((uint32_t)100000)   /* us */

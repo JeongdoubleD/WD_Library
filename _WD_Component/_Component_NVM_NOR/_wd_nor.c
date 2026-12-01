@@ -703,9 +703,7 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
         }
 
         {
-            uint32_t hclkFreq = HAL_RCC_GetHCLKFreq();
-            uint32_t prescaler = (RCC->D1CFGR & RCC_D1CFGR_HPRE) >> RCC_D1CFGR_HPRE_Pos;
-            uint32_t apbclockfreq = (prescaler >= 8) ? (hclkFreq >> (prescaler - 7)) : hclkFreq;
+            uint32_t apbclockfreq = wd_mcu_qspi_clock_hz(); /* family clock tree : _wd_mcu.c (2.2.0) */
             uint32_t desiredqspifreq = 4000000; //60000000; //4000000
             uint32_t calculatedprescaler = ((apbclockfreq * 2) / desiredqspifreq) - 1;
             uint32_t actualqspifreq = apbclockfreq / (calculatedprescaler + 1);
@@ -774,13 +772,14 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
         if ((QSPI_Status_Register.QE != 1) || (QSPI_Status_Register.SRWD != 0)) {
             GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-            GPIO_InitStruct.Pin = QSPI_FLASH_DQ2_Pin;
+            GPIO_InitStruct.Pin = RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN;
             GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
             GPIO_InitStruct.Pull = GPIO_NOPULL;
             GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-            HAL_GPIO_Init(QSPI_FLASH_DQ2_GPIO_Port, &GPIO_InitStruct);
+            HAL_GPIO_Init(RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT, &GPIO_InitStruct);
 
-            HAL_GPIO_WritePin(QSPI_FLASH_DQ2_GPIO_Port, QSPI_FLASH_DQ2_Pin, GPIO_PIN_SET);
+            HAL_GPIO_WritePin(RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT,
+                              RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN, GPIO_PIN_SET);
 
             if (QSPI_Status_Register.QE != 1) {
                 WD_LOG_ERROR("NVM_NOR_Flash Error Quad Enable");
@@ -806,12 +805,12 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
                 LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
             }
 
-            GPIO_InitStruct.Pin = QSPI_FLASH_DQ2_Pin;
+            GPIO_InitStruct.Pin = RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN;
             GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
             GPIO_InitStruct.Pull = GPIO_NOPULL;
             GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-            GPIO_InitStruct.Alternate = GPIO_AF9_QUADSPI;
-            HAL_GPIO_Init(QSPI_FLASH_DQ2_GPIO_Port, &GPIO_InitStruct);
+            GPIO_InitStruct.Alternate = RTE_COMPONENT_NVM_NOR_FLASH_DQ2_AF;
+            HAL_GPIO_Init(RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT, &GPIO_InitStruct);
         }
 
         if (QSPI_Status_Register.A4B != 1) {
@@ -907,7 +906,7 @@ static int32_t block_device_nor_flash_write(uint32_t addr, const void *data, uin
         {
             uint32_t __addr = (uint32_t)buf & ~(uint32_t)0x1F;
             uint32_t __len = ((uint32_t)num + ((uint32_t)buf - __addr) + 31u) & ~31u;
-            SCB_CleanDCache_by_Addr((uint32_t *)__addr, (int32_t)__len);
+            WD_DCACHE_CLEAN((uint32_t *)__addr, (int32_t)__len);
         }
 
         do {
@@ -1077,7 +1076,7 @@ static int32_t block_device_nor_flash_read(uint32_t addr, void *data, uint32_t n
     {
         uint32_t __addr = (uint32_t)buf & ~(uint32_t)0x1F;
         uint32_t __len = ((uint32_t)num + ((uint32_t)buf - __addr) + 31u) & ~31u;
-        SCB_CleanDCache_by_Addr((uint32_t *)__addr, (int32_t)__len);
+        WD_DCACHE_CLEAN((uint32_t *)__addr, (int32_t)__len);
     }
 
     {

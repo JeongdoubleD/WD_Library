@@ -91,7 +91,7 @@ uint8_t g_comm7_buffer[WD_UART_COMM_QUE_SIZE];
 static wd_ringbuf_t g_comm7_rx_ring;
 #endif
 #if RTE_PLATFORM_PRINT_HAL_UART8
-uint8_t wd_print_hal_comm8_buffer[WD_UART8_COMM_QUE_SIZE] __attribute__((section(".RAM_D2")));
+uint8_t wd_print_hal_comm8_buffer[WD_UART8_COMM_QUE_SIZE] WD_SECTION_DMA;
 static wd_ringbuf_t g_comm8_rx_ring;
 #endif
 /* USER CODE END PFP */
