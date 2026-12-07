@@ -7,7 +7,7 @@ WD Library 개발·검증에 사용한 기준 보드 설정 (H7 검증 도구의
 | MCU | STM32H743XI (Cortex-M7, 2 MB Flash) |
 | 툴체인 | STM32CubeIDE 1.18.x / GNU Tools for STM32 14.3, FreeRTOS + CMSIS-RTOS2, CMSIS-DSP |
 | 외부 장치 | AD4134 ADC (= AD7134), AD9837 DDS x2, AD5235 DigiPOT, MX66L2G45G NOR (QSPI), IS42S32800G SDRAM (FMC), W6100 Ethernet (SPI6), FDCAN, NTC |
-| 검증 | 빌드 : `--strict --werror` 경고 0, 설정 조합·모듈 단독 검사 통과 |
+| 검증 | 빌드 : `--strict --werror` 경고 0, 설정 조합·모듈 단독 검사 통과. H7 계열 코드는 릴리스마다 H7 제품 보드에서 시험 |
 
 ## CubeMX 에서 만들어야 하는 핸들
 

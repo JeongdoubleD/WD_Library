@@ -35,12 +35,12 @@
 
 | 레이어 | 모듈명 (파일 `_wd_<모듈>.c/.h`) |
 |---|---|
-| Core (`_WD_Core`) | `core`, `def`, `version`, `if`, `print`, `time`, `gpio`, `toolkit`, `cbuf`, `ringbuf`, `os` |
-| Include (`_WD_Include`) | `wd.h` (우산), `wd_config_check.h`, `wd_compiler.h` |
+| Core (`_WD_Core`) | `core`, `def`, `version`, `mcu`, `if`, `print`, `time`, `gpio`, `toolkit`, `cbuf`, `ringbuf`, `os` |
+| Include (`_WD_Include`) | `wd.h` (우산), `wd_config_check.h` |
 | Platform (`_WD_Platform`, 선택) | `uart`, `fft` |
 | Drivers (`_WD_Drivers`) | `softspi`, `softi2c`, `blockdev`, `gpiofunc` |
-| Component (`_WD_Component`) | `ad4134`, `ads127l`, `ad9837`, `adc`, `dds`, `ad5235`, `mcp23017`, `nor`, `nand`, `sdram_is42s`, `sdram`, `iflash`, `ds18b20`, `ntc`, `fdcan`, `eth`, `eth_telnet` |
-| Service (`_WD_Service`) | `mmu`, `fw`, `net`, `net_eth`, `net_can`, `factory` |
+| Component (`_WD_Component`) | `ad4134`, `ad9837`, `ad5235`, `mcp23017`, `nor`, `nand`, `sdram_is42s`, `sdram`, `iflash` (계열 포트 `iflash_h7`, `iflash_l4`), `ds18b20`, `ntc`, `can` (`can_fdcan`, `can_bxcan`), `eth`, `eth_telnet` |
+| Service (`_WD_Service`) | `mmu`, `fw`, `net`, `net_eth`, `net_can`, `net_serial`, `factory` |
 | System (`_WD_System`) | `reg`, `sys`, `env`, `sched`, `taskmon`, `faultlog` |
 
 ## 3. 파일·폴더

@@ -1,6 +1,6 @@
 # WD Library
 
-STM32 (Cortex-M) 용 재사용 드라이버·플랫폼 라이브러리. 지원 계열 : H7 (기준 보드), L4. 여러 프로젝트가 같은 코드를 쓰고, 고친 내용을 다시 라이브러리로 모은다.
+STM32 (Cortex-M) 용 재사용 드라이버·플랫폼 라이브러리. 지원 계열 : H7, L4 (두 계열 모두 제품 보드에서 시험). 여러 프로젝트가 같은 코드를 쓰고, 고친 내용을 다시 라이브러리로 모은다.
 
 - **레이어 분리** : Core → Drivers → Component → Service. 상위가 하위만 참조하고, 라이브러리는 애플리케이션을 직접 참조하지 않는다
 - **기능 선택** : `wd_config.h` 의 `RTE_xxx` 스위치로 필요한 모듈만 빌드 (끈 모듈은 전부 `#if` 로 빠짐)
@@ -25,18 +25,18 @@ WD_Library/                        (저장소)
 │  ├─ _WD_Include/                 wd.h (우산 헤더 = 코어 + 켜진 모듈), wd_config_check.h (RTE 조합 검사)
 │  ├─ _WD_Config_Template/         새 보드용 설정 템플릿 3종 (wd_config.h / wd_board.h / wd_memory_map.h)
 │  ├─ _WD_System/                  레지스터 모델, Environment(1KB 영구 설정), Scheduler, Task Monitor, Fault Log
-│  ├─ _WD_Platform/                UART 콘솔 백엔드, 시리얼 출력, FFT
+│  ├─ _WD_Platform/                UART (콘솔, 채널 열기 wd_uart), FFT
 │  ├─ _WD_Drivers/                 Soft SPI, Soft I2C, GPIO, Block Device
 │  ├─ _WD_Component/               ADC(AD4134 = AD7134), DDS(AD9837), DigiPOT(AD5235), IO Expander(MCP23017),
-│  │                               NOR(MX66L2G45G) / NAND(W25N04), SDRAM(IS42S32800G), 내부 Flash,
-│  │                               온도(DS18B20 / NTC), CAN(FDCAN / bxCAN), Ethernet(W6100 + Telnet 콘솔), Virtual IO
+│  │                               NOR(MX66L2G45G / XT25F16B) / NAND(W25N04), SDRAM(IS42S32800G), 내부 Flash,
+│  │                               온도(DS18B20 / NTC), CAN(FDCAN / bxCAN), Ethernet(W6100 + Telnet 콘솔)
 │  ├─ _WD_Service/                 MMU(메모리 추상화), Device_Management(펌웨어 OTA/롤백), Protocol_Factory(펌웨어 다운로드),
 │  │                               Net_Ethernet / Net_CAN / Net_Serial (사용자 프로토콜 연결)
 │  └─ _WD_Third_Party/WIZnet_W6100 WIZnet io6Library 원본 + Port/ (README_WD.md)
 ├─ Boards/                         보드별 설정 3종 (Boards/README.md : 보드 목록, 새 보드 추가 방법)
 │  ├─ STM32H743XI_Ref/             기준 보드 (H7)
 │  └─ STM32L496ZG_Generic/         L4 예시 설정 (빌드 검증)
-├─ Template/Core/_System/          새 프로젝트 시작용 골격 (main, Thread, version) - 복사 후 프로젝트 소유
+├─ Template/Core/_System/          새 프로젝트 시작용 골격 (main, Thread, version, HAL 콜백) - 복사 후 프로젝트 소유
 ├─ _Doc/                           PORTING.md, LIBRARY_UPDATE.md, NAMING.md, COMPLIANCE.md, templates/
 ├─ _Tools/                         빌드 검증 스크립트
 └─ LICENSE, LICENSES/, THIRD_PARTY_NOTICES.md, CHANGELOG.md
@@ -108,9 +108,13 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | 위치 | API | 용도 |
 |---|---|---|
 | `wd_core.h` (core) | `wd_os_tick_50ms_hook()`, `wd_time_rtc_init_hook()`, `wd_time_rtc_second_hook()` (weak) | 코어 틱/RTC 이벤트 → 시스템 (기본 구현 : `_WD_System` 레지스터 반영) |
-| `wd_core.h` (core) | `wd_core_status_hook(source, status)` (weak) | 컴포넌트 상태 보고 → 시스템 (`_WD_System` : `wd_reg_status` 반영) |
+| `wd_core.h` (core) | `wd_core_status_hook(source, status)` (weak) | 컴포넌트 상태 보고 → 시스템 (`_WD_System` : `wd_reg_status` 반영). 라이브러리 것이라 프로젝트는 다시 정의하지 않는다 |
+| `wd_core.h` (core) | `wd_core_status_user_hook(source, status)` (weak) | 부품 상태 (ADC / SDRAM / NVM / 온도 / Ethernet) → 프로젝트 (예 : 오류 LED). 스레드 또는 ISR 에서 불리므로 막지 않는다 |
 | `wd_core.h` (core) | `wd_core_scratch_buffer()`, `wd_core_scratch_size()` (weak) | 모듈 공용 작업 버퍼 (`_WD_System` : `wd_global.Shared`) |
 | `_wd_eth.h` | `wd_eth_set_packet_dump(app, debug)` | TCP 패킷 덤프 on/off (`_WD_System` 이 ENV 값으로 적용) |
+| `_wd_eth.h` | `wd_eth_indicator_hook(port, tx, rx, error)` (weak) | Ethernet 포트 송신 / 수신 / 오류 표시 (예 : 통신 LED). 네트워크 태스크에서 불리므로 막지 않는다 |
+| `_wd_eth.h` | `wd_eth_w6100_bus_init()`, `wd_eth_w6100_spi_read_byte()`, `wd_eth_w6100_spi_write_byte(byte)` | `RTE_COMPONENT_INTERFACE_ETHERNET_BUS WD_ETH_BUS_USER` 일 때 프로젝트가 만드는 W6100 버스 함수 (예 : USART 동기, `_Doc/PORTING.md` 3장) |
+| `_wd_uart.h` | `wd_uart_console_open()`, `wd_uart_open(&uart, huart, buf, size)` | UART 콘솔 / 프로젝트 UART 채널 열기 (HAL 콜백에서 `wd_uart_rx_cplt_handler` 등을 부른다) |
 | `_wd_print.h` (core) | `wd_print_register_output(putc)`, `wd_print_register_input(getc)` | 콘솔 출력·입력 장치 등록 (UART, Telnet, RTT 등) |
 | Template `_Thread.c` | `App_Initialize()`, `App_Process(timer)` (weak) | App 스레드 초기화/주기 처리 |
 | Template `_main.c` / `_Thread.c` | `App_Board_Initialize()`, `App_Status_Led(rgb)` (weak) | 부품 초기화 중 보드·제품 IO 초기화, 상태 LED (`WD_COLOR_RGB_xxx`) |
@@ -144,7 +148,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | sdram | `_WD_Component/_Component_SDRAM` | - | `hsdram1` | IS42S32800G |
 | thermo | `_WD_Component/_Component_Thermometer` | - | `hadc1` (NTC), `huart4` (DS18B20) | NTC / DS18B20 (DS18B20 보드 미검증) |
 | can | `_WD_Component/_Component_CAN` | - | `hfdcan1` (H7) / `hcan1` (L4, bxCAN) | 조합 패킷 18018000h+n, 프레임 64 B (FDCAN) / 8 B (bxCAN) |
-| eth | `_WD_Component/_Component_Ethernet` | w6100 | `hspi6` | W6100 + Telnet 콘솔 |
+| eth | `_WD_Component/_Component_Ethernet` | w6100 | `hspi6` (`WD_ETH_BUS_USER` 면 없음 : 프로젝트 버스 함수) | W6100 + Telnet 콘솔 |
 | w6100 | `_WD_Third_Party/WIZnet_W6100` | - | - | WIZnet io6Library 원본 + 포트 파일 (`README_WD.md`) |
 
 프레임워크 패키지 (단독 사용 대상 아님, `_WD_Core` + `_WD_System` + 사용하는 Service 일괄) :
@@ -183,6 +187,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 
 | 문서 | 내용 |
 |---|---|
+| [CHANGELOG.md](CHANGELOG.md) | 버전별 변경, 이전 버전에서 옮기는 방법 (`Migration`, `[Config]`) |
 | [_Doc/PORTING.md](_Doc/PORTING.md) | 새 프로젝트 이식 절차 (CubeIDE 설정, 설정 파일, CubeMX USER CODE, 체크리스트) |
 | [_Doc/LIBRARY_UPDATE.md](_Doc/LIBRARY_UPDATE.md) | git subtree 로 받기·업데이트·수정 역반영, 변경 시 검증 절차 |
 | [Boards/README.md](Boards/README.md) | 보드 목록, 새 보드 추가 |

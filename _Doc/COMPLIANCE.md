@@ -12,7 +12,7 @@
 | 항목 | 값 |
 |---|---|
 | 컴파일러 | GNU Tools for STM32 14.3 (arm-none-eabi-gcc 14.3.1) |
-| 언어 | `-std=gnu11` (현행). 목표 : C11 + 승인된 확장만 `wd_compiler.h` 에 격리 (DEV-WD-001) |
+| 언어 | `-std=gnu11` (현행). 목표 : C11 + 승인된 확장만 (DEV-WD-001) |
 | 타깃 | H7 : Cortex-M7 `-mfpu=fpv5-d16`, L4 : Cortex-M4 `-mfpu=fpv4-sp-d16` (공통 `-mthumb -mfloat-abi=hard`), little-endian, ILP32 |
 | 필수 define | `USE_HAL_DRIVER`, MCU define (`STM32H7xxxx` / `STM32L4xxxx`), `ARM_MATH_CM4` |
 | 기준 SDK | STM32CubeH7 / STM32CubeL4 HAL 1.x, CMSIS-Core 5.x, FreeRTOS 10.x + CMSIS-RTOS2 (프로젝트에서 버전 고정) |
@@ -27,7 +27,7 @@
 
 | 항목 | 결과 |
 |---|---|
-| 라이브러리 코드 경고 (목표 옵션 + `-Werror`) | **0** (지원 구성 24종, SDK·서드파티 헤더는 `-isystem`) |
+| 라이브러리 코드 경고 (목표 옵션 + `-Werror`) | **0** (H7 / L4 지원 구성 전체 : 설정 조합 검사 변형, SDK·서드파티 헤더는 `-isystem`) |
 | 추가 점검 `-O2 -Wextra -Wswitch-default -Wimplicit-fallthrough -Wmaybe-uninitialized` | 0 |
 | 호출 그래프 재귀 (`-fcallgraph-info`) | 0 |
 | WIZnet 원본 소스 (서드파티, `-Wall` 만 적용, 4장) | 경고 6 (원본 유지) |
@@ -37,7 +37,7 @@
 | 규칙 | 적용 | 검증 |
 |---|---|---|
 | GEN-M-001 언어 프로파일 | 적용 (DEV-WD-001) | 빌드 옵션 문서 |
-| GEN-M-002 경고 0 | 적용 (목표 옵션 + `-Werror`, 지원 구성 24종) | `wd_build_check.sh --strict --werror`, `wd_config_matrix.sh --strict --werror` |
+| GEN-M-002 경고 0 | 적용 (목표 옵션 + `-Werror`, H7 / L4 지원 구성 전체) | `wd_build_check.sh --strict --werror`, `wd_config_matrix.sh --strict --werror` |
 | GEN-M-003 미정의 동작 | 적용 (`_X`/`__x` 0, 파일 범위 `_소문자` 0, 예외 DEV-WD-005) | 스캔 스크립트, nm, 컴파일러 경고, 리뷰 |
 | GEN-M-004 고정폭 정수 | **미완료** : plain `int` 다수 (printf `%d`, 콜백 시그니처와 연쇄). 문자 데이터의 `char` 는 허용 | 스크립트 검사, 리뷰 |
 | GEN-M-005~007 변환·리터럴·시프트 | 적용 | `-Wconversion` 계열 |
@@ -82,7 +82,7 @@
 
 | ID | 규칙 | 대상 | 사유 | 완화 |
 |---|---|---|---|---|
-| DEV-WD-001 | GEN-M-001 | `__attribute__((section/packed/aligned/weak))`, statement-expression | 메모리 배치·weak hook 에 필수 | `wd_compiler.h` 한 곳에 격리, 다른 파일 직접 사용 금지 |
+| DEV-WD-001 | GEN-M-001 | `__attribute__((section/packed/aligned/weak))`, statement-expression | 메모리 배치·weak hook 에 필수 | 매크로 (`wd_def.h` `WD_LOCATION`, `wd_mcu.h` `WD_SECTION_DMA`, CMSIS `__WEAK` / `__USED`) 를 쓰고, 직접 사용은 `.noinit` (Fault Log), 레지스터 영역 섹션, DMA 버퍼 정렬, `fallthrough` 에 한정 |
 | DEV-WD-002 | GEN-M-020 | `WD_LOG_xxx`, `WD_PRINT_xxx` 가변 인자 매크로 | 호출 위치(`__FILE__`, `__LINE__`)와 컴파일 시 레벨 제거가 필요 | 인수는 단일 평가, 결과는 `do { } while (0)` 형태 |
 | DEV-WD-003 | GEN-M-020 | 드라이버 정의용 보조 매크로 (`LOCAL_RES`, `LOCAL_DRV` 등) | CMSIS-Driver 형식의 반복 정의 축약 | 해당 .c 파일 안에서만 정의·사용 |
 | DEV-WD-004 | GEN-M-014 | 메모리 맵 주소 ↔ 포인터 (`MAP`, MMU 객체 주소) | NVM/Flash 주소 기반 저장 구조 | `uintptr_t` 사용, MMU·메모리맵 모듈에 한정 |
@@ -103,8 +103,9 @@
 ## 7. 검증 방법과 한계
 
 - 자동 : `_Tools/wd_build_check.sh` — 전체 컴파일(경고 수 집계), 외부 심볼 검사(nm), 선택적 전체 링크
-- 자동 : `--headers` 헤더 단독 컴파일, `_Tools/wd_module_check.sh` 모듈 단독 컴파일 + 숨은 의존, `_Tools/wd_config_matrix.sh` RTE 설정 조합 27종 (지원 24 + 실패 예상 3)
+- 자동 : `--headers` 헤더 단독 컴파일, `_Tools/wd_module_check.sh` 모듈 단독 컴파일 + 숨은 의존, `_Tools/wd_config_matrix.sh` 계열마다 RTE 설정 조합 (H7 / L4 변형 목록, 현재 실패 예상 변형 없음)
 - 자동 : clang-format 검사, 금지 API/예약 식별자 스캔
 - 자동 : `--strict --werror` (전체·코어·설정 조합), `-O2` 추가 분석, `-fcallgraph-info` 재귀 검사
 - 수동 : 리뷰 (불리언 조건, 포인터, 동시성 등 도구로 판정 불가한 항목)
-- **미수행** : MISRA 정적분석 도구, 타깃 보드 동적 시험 — 사용자 하드웨어에서 별도 수행 필요
+- 보드 시험 : 릴리스마다 H7 / L4 제품 보드에서 바뀐 기능을 시험한다 (L4 범위는 6장). 모든 모듈·설정 조합을 다루지는 않는다 (README 4장 "보드 미검증" 모듈)
+- **미수행** : MISRA 정적분석 도구

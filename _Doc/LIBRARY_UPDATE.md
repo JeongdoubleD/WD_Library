@@ -17,7 +17,7 @@
    - MAJOR : 설정 매크로/구조체/API 가 호환되지 않게 바뀜 (프로젝트 수정 필요)
    - MINOR : 모듈·기능·hook 추가 (기존 프로젝트 그대로 빌드됨)
    - PATCH : 버그 수정
-6. 릴리스마다 `CHANGELOG.md` 기록 + git tag (`v2.0.0`, `v2.1.0` ...)
+6. 릴리스마다 `CHANGELOG.md` 기록 + git tag (`v3.3.0` ...) + GitHub Releases 페이지 (변경 요약)
 
 ## 2. 방법 A : git subtree (권장)
 
@@ -43,7 +43,8 @@ git subtree pull --prefix=WD_Library wdlib wd-library --squash
 
 1. 프로젝트의 `WD_Library/_WD_Core/wd_version.h` 로 현재 버전 확인
 2. 새 버전의 `WD_Library/` 폴더로 통째 교체 (`_WD_Config_Template` 포함, 단 프로젝트 `Core/_Config` 는 건드리지 않음)
-3. `CHANGELOG.md` 에서 두 버전 사이의 **[Config]** 항목 확인 → 프로젝트 `Core/_Config/*` 에 새 매크로 반영
+3. `CHANGELOG.md` 에서 두 버전 사이의 **[Config]** 항목 확인 → 프로젝트 `Core/_Config/*` 에 새 매크로 반영.
+   MAJOR 버전이 바뀌었으면 그 버전의 **Migration** 항목대로 프로젝트 코드를 옮긴다
    - 비교 : `WD_Library/_WD_Config_Template/wd_config.h` ↔ `Core/_Config/wd_config.h` (diff 도구)
 4. 빌드 후 PORTING.md 체크리스트 확인
 
@@ -53,24 +54,24 @@ git subtree pull --prefix=WD_Library wdlib wd-library --squash
 
 ```c
 /* Core/_Config/wd_config.h 끝부분 등 */
-#if (WD_LIB_VERSION < WD_LIB_VERSION_CHECK(1, 0, 0))
-#error "WD Library 1.0.0 or later is required"
+#if (WD_LIB_VERSION < WD_LIB_VERSION_CHECK(3, 3, 0))
+#error "WD Library 3.3.0 or later is required"
 #endif
 ```
 
 ## 5. 라이브러리 변경 시 검증
 
-이 저장소에는 하드웨어 프로젝트가 없으므로, 기준 프로젝트(STM32H743 CubeMX 프로젝트)의 HAL/FreeRTOS/CubeMX 헤더를
-include 경로로 사용해 아래를 확인한다.
+이 저장소에는 하드웨어 프로젝트가 없으므로, 계열마다 참조 CubeMX 프로젝트(H7 : STM32H743, L4 : STM32L496)의 HAL/FreeRTOS/CubeMX 헤더를
+include 경로로 사용해 아래를 확인한다 (아래 1 ~ 5 는 H7 예, 다른 계열은 7).
 
 1. 전체 컴파일 + 헤더 단독 컴파일 : `_Tools/wd_build_check.sh -r <참조> --strict --werror --headers --deps` → 에러 0, 헤더 실패 0
 2. 코어 단독 : `_Tools/wd_build_check.sh -r <참조> --core --headers --deps` → 외부 심볼은 `hrtc htim7` + HAL/libc 만
-3. 모듈 단독 : `_Tools/wd_module_check.sh -r <참조>` → 16개 모듈 OK, 숨은 의존 0 (README 4장 표와 manifest 일치)
+3. 모듈 단독 : `_Tools/wd_module_check.sh -r <참조>` → README 4장 표의 모든 모듈 OK, 숨은 의존 0 (표와 manifest 일치)
 4. 설정 조합 : `_Tools/wd_config_matrix.sh -r <참조> -j 16 --strict --werror --headers` → unexpected 0
    (`!` 표시 변형은 실패가 정상 : COMPLIANCE.md 알려진 결함 또는 `wd_config_check.h` 음성 시험)
 5. 기준 프로젝트에 넣어 전체 링크 (ELF 생성) : RAM/Flash 사용량 변화 확인
-6. 동작 변경이 있으면 CHANGELOG "동작 변경" 에 기록하고 보드 시험
-7. 다른 MCU 계열 (2.2.0) : 같은 검사를 계열마다 `--family <h7|l4> -r <그 계열 CubeMX 프로젝트> -c Boards/<보드>` 로.
+6. 동작이 바뀌면 CHANGELOG `[Changed]` / `[Fixed]` 에 기록하고, 그 코드를 쓰는 계열의 제품 보드에서 시험한 뒤 릴리스
+7. 다른 MCU 계열 : 같은 검사를 계열마다 `--family <h7|l4> -r <그 계열 CubeMX 프로젝트> -c Boards/<보드>` 로.
    설정 조합은 그 계열에 해당하는 변형만 지정. 3.0.0 부터 Template 도 계열 중립이라 모든 계열에서 같이 빌드한다.
    `-c` 를 생략하면 계열의 보드 설정(`_Tools/wd_family.sh` `WD_BOARD`)을 쓴다. 중립 템플릿은 `-c WD_Library/_WD_Config_Template` 으로 계열마다 확인.
    `--deps` 외부 심볼에 다른 계열의 이름(H7 의 `hfdcan1`, `HAL_RCCEx_GetD3PCLK1Freq` 등)이 없어야 한다
