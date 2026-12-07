@@ -41,14 +41,30 @@
    - `RTE_SERVICE_FIRMWARE = 0` 이어도 NVM 의 Environment 위치는 같다 (펌웨어 섹터는 예약으로 남음)
 2. **wd_board.h**
    - CubeMX 헤더 include 목록 (프로젝트에 생성된 것만)
-   - HAL 핸들 매핑 : `RTE_PLATFORM_TIME_HANDLE`, `RTE_PLATFORM_PRINT_SERIAL_DRIVER_HANDLE` 등
+   - HAL 핸들 매핑 : `RTE_PLATFORM_TIME_HANDLE`, `RTE_PLATFORM_CONSOLE_UART_HANDLE` 등
    - 핀맵 `RTE_PORT_xxx` (Virtual IO / Soft SPI / W6100 CS 등)
    - `WD_BOARD_MEMORY_RANGES` (MCU 메모리 범위)
+   - W6100 이 SPI 가 아닌 버스 (예 : USART 동기 마스터) 에 있으면 `#define RTE_COMPONENT_INTERFACE_ETHERNET_BUS WD_ETH_BUS_USER` 와
+     프로젝트 함수 3개 (3.2.0). CubeMX USART 동기 설정 : 8 bit, CPOL Low, CPHA 1 Edge, Last Bit Clock Enable
+     ```c
+     void wd_eth_w6100_bus_init(void) { /* USART 동기는 LSB 먼저가 기본 : MSB 먼저로 */
+         LL_USART_Disable(USART2); LL_USART_SetTransferBitOrder(USART2, LL_USART_BITORDER_MSBFIRST); LL_USART_Enable(USART2);
+     }
+     uint8_t wd_eth_w6100_spi_read_byte(void) {
+         uint8_t tx = 0xFF, rx = 0; HAL_USART_TransmitReceive(&husart2, &tx, &rx, 1, 10); return rx;
+     }
+     void wd_eth_w6100_spi_write_byte(uint8_t byte) {
+         uint8_t rx; HAL_USART_TransmitReceive(&husart2, &byte, &rx, 1, 10);
+     }
+     ```
    - 모듈별 핸들 기본값 재정의 (예: `#define RTE_COMPONENT_INTERFACE_ETHERNET_DRIVER_HANDLE (&hspi4)`).
      라이브러리는 HAL 핸들 이름(`hspi1`, `hqspi` …)을 직접 쓰지 않는다. 전체 목록과 기본값은 템플릿 `wd_board.h` 의
      "Component / service HAL handles" 절, 사용 모듈별 핸들은 README 4장 표
    - 컴포넌트가 HAL 초기화 실패 시 부르는 `WD_BOARD_ERROR_HANDLER()` (기본 : CubeMX `Error_Handler()`)
-   - `adc.h` 는 `RTE_COMPONENT_THERMOMETER_NTC` 또는 `RTE_COMPONENT_ADC_STM32H743XI` 일 때 `wd_board.h` 가 include
+   - Template 이 쓰는 `WD_BOARD_MX_INIT()` (필수), `WD_BOARD_VECTOR_TABLE` (부트로더 뒤 앱)
+   - 보드 회로 값 : NTC (`RTE_COMPONENT_THERMOMETER_NTC_xxx`), AD4134 채널 (`RTE_COMPONENT_ADC_AD4134_CHn_xxx`), RTC 클럭 (`RTE_PLATFORM_TIME_RTC_CLOCK`)
+   - HAL 전역 콜백은 프로젝트 소유 : `Template/Core/_System/_hal_callbacks.c` 를 복사해 라이브러리 처리 함수를 부른다
+   - `adc.h` 는 `RTE_COMPONENT_THERMOMETER_NTC` 또는 `RTE_COMPONENT_ADC_INTERNAL` 일 때 `wd_board.h` 가 include
 3. **wd_memory_map.h**
    - Flash 크기/부트로더/앱 영역 (`MEMORY_OBJECT_xxx`) 을 링커 스크립트와 일치시킨다
    - 앱 NVM 데이터는 `MAP_NVM_FLASH.User_Area` 를 앱 구조체로 바꿔서 배치 (전체 크기 유지)
@@ -102,7 +118,7 @@ void App_Process(wd_reg_timer_t *timer)
 | SPI / QUADSPI 클럭, SPI 리셋 (인스턴스 기준) | `_WD_Core/_wd_mcu.c` |
 | 내부 Flash 지우기 / 쓰기 / 플래그 | `_Component_Flash_IN/_wd_iflash_<계열>.c` (`_wd_iflash_port.h`) |
 | CAN 컨트롤러 (FDCAN / bxCAN, 조합 패킷 규격 같음, 프레임 64 B / 8 B) | `_Component_CAN/_wd_can_fdcan.c`, `_wd_can_bxcan.c` |
-| 특정 계열·주변장치 전용 모듈 (AD4134 / ADS127L / SDRAM = H7, CAN = FDCAN 또는 bxCAN, NOR = QUADSPI, Protocol_Factory = USART v2) | `_WD_Include/wd_config_check.h` 가 `#error` 로 알림 |
+| 특정 계열·주변장치 전용 모듈 (SDRAM = H7, CAN = FDCAN 또는 bxCAN, NOR = QUADSPI, Protocol_Factory = USART v2) | `_WD_Include/wd_config_check.h` 가 `#error` 로 알림 |
 
 **새 계열 추가 순서**
 
@@ -112,11 +128,11 @@ void App_Process(wd_reg_timer_t *timer)
    `_wd_iflash.h` 에 지우기·쓰기 단위 블록 추가
 4. `Boards/<MCU>_<보드>/` : 설정 3종 (핸들, 핀, 메모리 맵)
 5. `_Tools/wd_family.sh` : CPU / FPU 옵션, 기본 device define, HAL 폴더 이름
-6. 검증 : `wd_build_check.sh --family <계열> -r <CubeMX 프로젝트> -c Boards/<보드> --no-template --strict --werror --headers --deps`,
+6. 검증 : `wd_build_check.sh --family <계열> -r <CubeMX 프로젝트> -c Boards/<보드> --strict --werror --headers --deps`,
    `wd_config_matrix.sh` / `wd_module_check.sh` 도 같은 옵션. `--deps` 의 외부 심볼에 다른 계열 이름이 없어야 한다
 
-`Template/Core/_System` 은 H7 기준 보드 프로젝트용이다 (클럭, MPU, CubeMX 초기화 함수 이름). 다른 계열은 CubeMX 가 만든
-`main.c` 의 초기화를 유지하고 `_main.c` / `_Thread.c` 의 라이브러리 초기화 부분만 옮긴다.
+`Template/Core/_System` 은 계열 중립이다 (3.0.0) : 보드에 묶인 것은 `wd_board.h` 의 `WD_BOARD_MX_INIT()` (CubeMX `MX_xxx_Init()` 목록),
+`WD_BOARD_VECTOR_TABLE` (부트로더 뒤 앱), 캐시·MPU 는 `WD_MCU_HAS_xxx`. 템플릿 `_WD_Config_Template/` 도 계열 중립 최소 설정 (H7 / L4 빌드 확인).
 
 ## 7. 확인 체크리스트
 

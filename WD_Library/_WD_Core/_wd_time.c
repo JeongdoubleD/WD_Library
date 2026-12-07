@@ -15,7 +15,7 @@
  **********  Time
  **************************************************************************************************************************************************************/
 clock_t wd_time_clock_ms = 0;
-clock_t wd_time_run_time_clock_ms = 0; //250702
+clock_t wd_time_run_time_clock_ms = 0; /* deprecated (3.3.0), removed in 4.0 */
 wd_time_cycle_t wd_time_clock_cycle = 0;
 uint32_t wd_time_debug_time;
 uint32_t wd_time_debug_time_stamp;
@@ -248,6 +248,10 @@ void wd_time_tm_to_time(struct tm *tm, time_t *time) {
 #endif
 }
 
+#ifndef RTE_PLATFORM_TIME_RTC_CLOCK /* board choice (wd_board.h), default : CubeMX */
+#define RTE_PLATFORM_TIME_RTC_CLOCK WD_RTC_CLOCK_CUBEMX
+#endif
+
 void wd_time_config(void) {
 #if (RTE_PLATFORM_TIME_RTC)
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
@@ -309,25 +313,32 @@ void wd_time_config(void) {
     printf(WD_COLOR_WHITE_BOLD WD_COLOR_BG_YELLOW_BOLD "RTC Init [%lX]", RTC->BKP0R);
     printf(WD_COLOR_WHITE_BOLD WD_COLOR_BG_YELLOW_BOLD " [%lX]" WD_COLOR_RESET "\r\n", RTC->BKP1R);
 
-    /*--------------- Select the RTC clock source ---------------*/
-    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSE;
-    RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
-#if defined(RTE_CONFIG_HARDWARE_VERSION) && (RTE_CONFIG_HARDWARE_VERSION == 1)
-    RCC_OscInitStruct.LSEState = RCC_LSE_ON;
+    /*--------------- RTC clock source : board choice (3.0.0, 2.x : LSE always) ---------------*/
+#if (RTE_PLATFORM_TIME_RTC_CLOCK != WD_RTC_CLOCK_CUBEMX)
+#if (RTE_PLATFORM_TIME_RTC_CLOCK == WD_RTC_CLOCK_LSI)
+    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSI;
+    RCC_OscInitStruct.LSIState = RCC_LSI_ON;
 #else
-    RCC_OscInitStruct.LSEState = RCC_LSE_ON; //RCC_LSE_BYPASS;
+    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSE;
+    RCC_OscInitStruct.LSEState =
+        (RTE_PLATFORM_TIME_RTC_CLOCK == WD_RTC_CLOCK_LSE_BYPASS) ? RCC_LSE_BYPASS : RCC_LSE_ON;
 #endif
+    RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
-        WD_LOG_ERROR("Cannot initialize RTC with LSE");
+        WD_LOG_ERROR("Cannot start the RTC oscillator");
     }
-
-    __HAL_RCC_RTC_CONFIG(RCC_RTCCLKSOURCE_LSE);
 
     PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_RTC;
-    PeriphClkInitStruct.RTCClockSelection = RCC_RTCCLKSOURCE_LSE;
+    PeriphClkInitStruct.RTCClockSelection =
+        (RTE_PLATFORM_TIME_RTC_CLOCK == WD_RTC_CLOCK_LSI) ? RCC_RTCCLKSOURCE_LSI : RCC_RTCCLKSOURCE_LSE;
+    __HAL_RCC_RTC_CONFIG(PeriphClkInitStruct.RTCClockSelection);
     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK) {
-        WD_LOG_ERROR("PeriphClkInitStruct RTC failed with LSE");
+        WD_LOG_ERROR("PeriphClkInitStruct RTC failed");
     }
+#else
+    UNUSED(RCC_OscInitStruct);
+    UNUSED(PeriphClkInitStruct); /* clock source from CubeMX (SystemClock_Config / HAL_RTC_MspInit) */
+#endif
 
     /*--------------- Initialize the RTC peripheral ---------------*/
     if (HAL_RTC_Init(RTE_PLATFORM_TIME_RTC_HANDLE) != HAL_OK) {
@@ -647,6 +658,13 @@ static int32_t Timer_Driver_Attach(wd_time_timer_instance_t *instance) {
 
     if (instance == NULL) {
         return (WD_CODE_ERROR_PARAMETER);
+    }
+
+    /* compare channel 1 + 32-bit counter (TIM2 / TIM5); TIM6 / TIM7 have neither (3.2.0) */
+    if (!IS_TIM_CC1_INSTANCE(RTE_PLATFORM_TIME_REGISTER) ||
+        !IS_TIM_32B_COUNTER_INSTANCE(RTE_PLATFORM_TIME_REGISTER)) {
+        WD_LOG_ERROR("timer instance : RTE_PLATFORM_TIME_REGISTER needs CC1 + 32-bit counter (TIM2 / TIM5)");
+        return (WD_CODE_ERROR_UNSUPPORTED);
     }
 
     if ((instance->Type > WDIF_TIMER_TYPE_TIMEOUT) ||

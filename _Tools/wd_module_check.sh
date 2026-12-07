@@ -32,13 +32,12 @@ sdram    | _WD_Component/_Component_SDRAM                |
 thermo   | _WD_Component/_Component_Thermometer          |
 can      | _WD_Component/_Component_CAN                  |
 eth      | _WD_Component/_Component_Ethernet             | w6100
-vio      | _WD_Component/_Component_Virtual_IO           |
 w6100    | _WD_Third_Party/WIZnet_W6100                  |
 '
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LIB="$ROOT/WD_Library"
-REF=""; CFG="$LIB/_WD_Config_Template"; OUT="$ROOT/_build_check/modules"; ONLY=""
+REF=""; CFG=""; OUT="$ROOT/_build_check/modules"; ONLY=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -59,6 +58,7 @@ GCC="arm-none-eabi-gcc"; NM="arm-none-eabi-nm"
 if [ -n "$BIN" ]; then GCC="$BIN/arm-none-eabi-gcc"; NM="$BIN/arm-none-eabi-nm"; fi
 
 . "$ROOT/_Tools/wd_family.sh"
+[ -n "$CFG" ] || CFG="$ROOT/Boards/$WD_BOARD" # default : board configuration of the family (3.0.0)
 FLAGS="$WD_CPU -std=gnu11 -O0 -ffunction-sections -fdata-sections $WD_DEFS -Wall"
 BASE_INC="-I$CFG -I$LIB/_WD_Core"
 for d in $WD_SDK_DIRS; do

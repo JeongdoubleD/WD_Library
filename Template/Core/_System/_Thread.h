@@ -46,6 +46,8 @@ void Thread_App(void *arg);
 /* Application hooks (weak in _Thread.c) */
 void App_Initialize(void);
 void App_Process(wd_reg_timer_t *timer);
+void App_Board_Initialize(void);   /* _main.c : board / product IO at component initialization (weak) */
+void App_Status_Led(uint32_t rgb); /* status LED (WD_COLOR_RGB_xxx, weak) : 2.x VIO RGB LED */
 
 #endif // #if 0
 

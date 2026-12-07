@@ -95,11 +95,9 @@
 
 | 위치 | 내용 | 관련 규칙 |
 |---|---|---|
-| `wd_board.h` (템플릿), `_wd_dds.h`, `_wd_ads127l.c` | `RTE_COMPONENT_ADC_ADS127=1` 또는 `RTE_COMPONENT_DDS=1` + `RTE_COMPONENT_ADC_AD4134=0` 은 구형 보드 분기를 선택 → 구형 보드 CubeMX 프로젝트(`htim1`, `TIM5`, 핀)가 있어야 컴파일 가능. 참조 프로젝트가 없어 **미검증** (기본 구성에서 선택되지 않음) | 이식성 |
 | `_wd_mmu.c` `wd_mmu_validation()` | 시험 코드(`API_VALIDATION`, 현재 0 이라 컴파일 안 됨)가 NOR 상수(`RTE_NVM_NOR_FLASH_*`)와 `wd_global.Shared.API_Validation` 를 직접 사용. 활성화 시 연결된 블록 디바이스의 Capabilities 기준으로 수정 필요 | 이식성 |
 | `MAP_ROM` (`wd_memory_map.h`) | `RTE_SERVICE_FIRMWARE=0` 이면 내부 Flash 대체 저장소의 Environment 위치가 앞당겨짐 (설정이 다른 빌드 간 데이터 비호환). NVM 맵은 구성과 무관하게 같은 위치 | - |
-| L4 계열 (`_wd_iflash_l4.c`, `_wd_can_bxcan.c`, `Boards/STM32L496ZG_Generic`) | 빌드·설정 조합·모듈 단독 검사만 수행, **보드 시험 전** (내부 Flash 페이지 지우기·쓰기, bxCAN 통신) | 이식성 |
-| `RTE_COMPONENT_DDS_STM32H743XI` (`wd_config.h`) | STM32 DAC DDS 드라이버가 포함되어 있지 않음. 1 로 두지 않는다 (기본 0) | - |
+| L4 계열 (`_wd_iflash_l4.c`, `_wd_can_bxcan.c`, `Boards/STM32L496ZG_Generic`) | 빌드·설정 조합·모듈 단독 검사, L4 제품 보드 (STM32L496ZG) 에서 3.3.0 시험 : 부팅·UART 콘솔, 내부 Flash (펌웨어 갱신, Factory 설치·복구, Environment), NOR (XT25F16B), bxCAN, W6100 Ethernet, Soft SPI (AD4134 / AD9837 / AD5235). `Boards/STM32L496ZG_Generic` 설정 자체는 실제 보드가 없어 빌드로만 검증 | 이식성 |
 | 전체 | plain `int` 다수 (GEN-M-004) | GEN-M-004 |
 
 ## 7. 검증 방법과 한계

@@ -17,33 +17,26 @@
 #if 1 // 토글
 #if RTE_COMPONENT_IO_EXPANDER_MCP23017
 
-typedef enum wd_expander_mcp23017_control_e {
-/*--------------- Control  : [ 0:15] ---------------*/
-/*--------------- Control  : [ 0:15] ---------------*/
-#define WD_EXPANDER_MCP23017_CONTROL_POS 0
-#define WD_EXPANDER_MCP23017_CONTROL_MSK (0xFFFFUL << WD_EXPANDER_MCP23017_CONTROL_POS)
-    WD_EXPANDER_MCP23017_PIN_LED8 = (1UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED7 = (2UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED6 = (3UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED5 = (4UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED4 = (5UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED3 = (6UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED2 = (7UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_LED1 = (8UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-
-    WD_EXPANDER_MCP23017_PIN_SW_LOGIC = (9UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_V_CTL = (10UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_FET_DDS_CS = (11UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_ADC_OSR2 = (12UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_MUX_A = (13UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_PIN_MUX_B = (14UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-    WD_EXPANDER_MCP23017_CTRL_DC_PWR = (15UL << WD_EXPANDER_MCP23017_CONTROL_POS),
-
-/*--------------- Option   : [16:31] ---------------*/
-#define WD_EXPANDER_MCP23017_OPTION_POS 16
-#define WD_EXPANDER_MCP23017_OPTION_MSK (0xFFFFUL << WD_EXPANDER_MCP23017_OPTION_POS)
-#define WD_EXPANDER_MCP23017_OPTION(n)  ((n) << WD_EXPANDER_MCP23017_OPTION_POS)
-} wd_mcp23017_control_t;
+/* Control(pin, value) : chip pins GPA0 ~ GPA7, GPB0 ~ GPB7 (3.0.0 : the board wiring names are in the project) */
+typedef enum {
+    WD_MCP23017_PIN_A0 = 0,
+    WD_MCP23017_PIN_A1,
+    WD_MCP23017_PIN_A2,
+    WD_MCP23017_PIN_A3,
+    WD_MCP23017_PIN_A4,
+    WD_MCP23017_PIN_A5,
+    WD_MCP23017_PIN_A6,
+    WD_MCP23017_PIN_A7,
+    WD_MCP23017_PIN_B0,
+    WD_MCP23017_PIN_B1,
+    WD_MCP23017_PIN_B2,
+    WD_MCP23017_PIN_B3,
+    WD_MCP23017_PIN_B4,
+    WD_MCP23017_PIN_B5,
+    WD_MCP23017_PIN_B6,
+    WD_MCP23017_PIN_B7,
+    WD_MCP23017_PIN_COUNT
+} wd_mcp23017_pin_t;
 
 
 typedef struct wd_io_expander_mcp23017_capabilities_s {
@@ -135,8 +128,6 @@ extern wd_mcp23017_debug_io_expander_mcp23017_t wd_mcp23017_dbg_io_expander_mcp2
 // /***************************************************************************************************************************************************************
 //  **********  MCP23017 IC
 //  **************************************************************************************************************************************************************/
-#define MCP23017_ADDRESS 0x20
-
 #define MCP23017_IODIRA 0x00
 #define MCP23017_IODIRB 0x01 //0x10
 
@@ -148,25 +139,18 @@ extern wd_mcp23017_debug_io_expander_mcp23017_t wd_mcp23017_dbg_io_expander_mcp2
 //#define MCP23017_GPIOA    0x09
 //#define MCP23017_GPIOB    0x19
 
-#define WD_EXPANDER_LED1 7 //0x80
-#define WD_EXPANDER_LED2 6 //0x40
-#define WD_EXPANDER_LED3 5 //0x20
-#define WD_EXPANDER_LED4 4 //0x10
-#define WD_EXPANDER_LED5 3 //0x08
-#define WD_EXPANDER_LED6 2 //0x04
 
-
-typedef struct {
-    uint8_t mask;      // GPIOB 마스크 값
-    uint8_t pin_value; // 설정할 핀 값
-} wd_mcp23017_pin_config_t;
-
+/* board values (wd_board.h, defaults in _wd_mcp23017.c) :
+ *   RTE_COMPONENT_IO_EXPANDER_MCP23017_ADDRESS   7-bit address (A2..A0 strap), default 0x20
+ *   RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRA/B  direction at power on (1 = input), default 0xFF (chip reset state)
+ *   RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOA/B   output latch at power on, default 0x00 */
 void wd_mcp23017_init(void);
 void wd_mcp23017_write_iodir(uint8_t reg, uint8_t data);
 void wd_mcp23017_write_gpio(uint8_t reg, uint8_t data);
 uint8_t wd_mcp23017_read_gpio(uint8_t reg);
-void wd_mcp23017_pin_control(uint8_t _reg, uint8_t _pin, bool _flag);
 void wd_mcp23017_set_pin(uint8_t _reg, uint8_t s_value, uint8_t c_value);
+void wd_mcp23017_write_pin(uint32_t pin, bool on);
+bool wd_mcp23017_read_pin(uint32_t pin);
 
 #endif //	#if RTE_COMPONENT_IO_EXPANDER_MCP23017
 #endif //	#if 1 // 토글

@@ -47,6 +47,9 @@ typedef enum {
     MEMORY_DEVICE_ROM_USER_DATA = MEMORY_DEVICE_ROM_END - MEMORY_DEVICE_ROM_USER_DATA_SIZE, // 0x080FC000
     MEMORY_DEVICE_ROM_USER_DATA_END = MEMORY_DEVICE_ROM_USER_DATA + MEMORY_DEVICE_ROM_USER_DATA_SIZE,
 
+    /*--------------- RAM : MMU treats variables in RAM1 / RAM2 as RAM (memcpy). Keep the same address / size as the RAM
+     * regions of the linker script, otherwise wd_mmu_write() on a variable placed there does nothing.
+     * L4 (STM32L496) : SRAM2 is at 0x10000000 and also aliased at 0x20040000 - use the address the linker script uses ---------------*/
     MEMORY_DEVICE_RAM1_SIZE = 0x40000,
     MEMORY_DEVICE_RAM1 = 0x20000000,
     MEMORY_DEVICE_RAM1_END = MEMORY_DEVICE_RAM1 + MEMORY_DEVICE_RAM1_SIZE,
@@ -60,7 +63,7 @@ typedef enum {
     MEMORY_DEVICE_NVM_SERIAL_EEPROM_END = MEMORY_DEVICE_NVM_SERIAL_EEPROM +
         MEMORY_DEVICE_NVM_SERIAL_EEPROM_SIZE,
 
-    MEMORY_DEVICE_NVM_FLASH_SIZE = (256 * 1024 * 1024),
+    MEMORY_DEVICE_NVM_FLASH_SIZE = (2 * 1024 * 1024), /* XT25F16B (RTE_COMPONENT_NVM_NOR_FLASH_CHIP) */
     MEMORY_DEVICE_NVM_FLASH = MEMORY_DEVICE_NVM_FLASH_BASE,
     MEMORY_DEVICE_NVM_FLASH_END = MEMORY_DEVICE_NVM_FLASH + MEMORY_DEVICE_NVM_FLASH_SIZE,
 
@@ -141,9 +144,9 @@ MAP_ROM;
  **********  ★ NVM - External Flash (NOR / NAND)
  **************************************************************************************************************************************************************/
 #define MAP_NVM_USER_SECTOR_FIRST     8   /* first sector of application area */
-#define MAP_NVM_USER_SECTOR_LAST      452 /* last  sector of application area */
-#define MAP_NVM_RESERVED_SECTOR_FIRST 453
-#define MAP_NVM_RESERVED_SECTOR_LAST  65407
+#define MAP_NVM_USER_SECTOR_LAST      375 /* last  sector of application area (2 MB NOR : 512 sectors of 4 KB) */
+#define MAP_NVM_RESERVED_SECTOR_FIRST 376
+#define MAP_NVM_RESERVED_SECTOR_LAST  383
 
 typedef struct {
 #if (RTE_SERVICE_FIRMWARE)
@@ -183,22 +186,24 @@ typedef struct {
     uint8_t crcEnvironment_Backup[4];
     uint8_t Dummy_Sector_7[RTE_NVM_NOR_FLASH_ERASE_BLOCK_SIZE - (sizeof(uint8_t) * 4)];
 #endif
-    /*--------------- Sector 8 ~ 452 : 0x8000 ~ 0x1C5000 [User area - application objects] ---------------*/
+    /*--------------- Sector 8 ~ 375 : 0x8000 ~ 0x178000 [User area - application objects] ---------------*/
     /* Replace this array by application structures (keep the total size, or adjust Reserved below). */
     uint8_t User_Area[RTE_NVM_NOR_FLASH_ERASE_BLOCK_SIZE *
                       (MAP_NVM_USER_SECTOR_LAST - MAP_NVM_USER_SECTOR_FIRST + 1)];
-    /*--------------- Sector 453 ~ 65407 [Reserved] ---------------*/
+    /*--------------- Sector 376 ~ 383 [Reserved] ---------------*/
     uint8_t
         Dummy_Sector_453_65407[RTE_NVM_NOR_FLASH_ERASE_BLOCK_SIZE *
                                (MAP_NVM_RESERVED_SECTOR_LAST - MAP_NVM_RESERVED_SECTOR_FIRST + 1)];
-    /*--------------- Sector 65408 ~ 65533 [Firmware Download] ---------------*/
+    /*--------------- Sector 384 ~ 509 [Firmware Download] ---------------*/
     uint8_t Firmware_Download[MEMORY_OBJECT_APPLICATION_DOWN_SIZE -
                               (RTE_NVM_NOR_FLASH_ERASE_BLOCK_SIZE * 2)];
-    /*--------------- Sector 65534 [Test] ---------------*/
+    /*--------------- Sector 510 [Test] ---------------*/
     uint8_t Test[RTE_NVM_NOR_FLASH_ERASE_BLOCK_SIZE];
-    /*--------------- Sector 65535 [End] ---------------*/
+    /*--------------- Sector 511 [End] ---------------*/
     uint8_t Last_Sector[RTE_NVM_NOR_FLASH_ERASE_BLOCK_SIZE];
 } MAP_NVM_FLASH;
+
+_Static_assert(sizeof(MAP_NVM_FLASH) == MEMORY_DEVICE_NVM_FLASH_SIZE, "MAP_NVM_FLASH must fill the NOR exactly (sector ranges)");
 
 /***************************************************************************************************************************************************************
  **********  ★ Map

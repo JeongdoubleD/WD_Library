@@ -45,7 +45,7 @@
 #endif
 
 #define RTE_PLATFORM_RTT           0
-#define RTE_FPU_TYPE               2 // 2 : Double + Single precision FPU
+#define RTE_FPU_TYPE               2 // fpu_t : 2 = float (f32), otherwise double (f64)
 #define WD_CONF_DMA_ALIGNMENT_SIZE 32
 
 #define RTE_COMPONENT_CLI_TERMINAL (Console)
@@ -85,8 +85,7 @@
 /***************************************************************************************************************************************************************
  **********  Platform  (core modules of _WD_Core are always built : interface / print / time / gpio / toolkit / buffers)
  **************************************************************************************************************************************************************/
-#define RTE_PLATFORM_PRINT_HAL    1 // UART console back-end (_PF_Print_hal)
-#define RTE_PLATFORM_PRINT_SERIAL 1
+#define RTE_PLATFORM_UART         1 // UART channels on HAL handles + UART console (_wd_uart)
 #define RTE_PLATFORM_PRINT_TELNET 1 // Telnet console back-end (_Component_Ethernet/_wd_eth_telnet)
 #define RTE_PLATFORM_FFT          1
 #define RTE_PLATFORM_TIME_RTC     1 // 0 : no RTC (CubeMX without RTC) - calendar = software seconds counter, lost at reset
@@ -106,16 +105,13 @@
 
 #define RTE_COMPONENT_ADC 1
 #if RTE_COMPONENT_ADC
-#define RTE_COMPONENT_ADC_ADS127      0
-#define RTE_COMPONENT_ADC_AD4134      1
-#define RTE_COMPONENT_ADC_STM32H743XI 1 // internal ADC (NTC thermometer)
+#define RTE_COMPONENT_ADC_AD4134   1 // AD4134 (= AD7134) : chip driver + data capture (measurement = project)
+#define RTE_COMPONENT_ADC_INTERNAL 1 // MCU ADC (NTC thermometer)
 #endif
 
 #define RTE_COMPONENT_DDS 1
 #if RTE_COMPONENT_DDS
-#define RTE_COMPONENT_DDS_AD9837_MAIN 1
-#define RTE_COMPONENT_DDS_AD9837_SUB  1
-#define RTE_COMPONENT_DDS_STM32H743XI 0
+#define RTE_COMPONENT_DDS_AD9837 1 // AD9837 chip driver (operation : MCLK source, waveform = project)
 #endif
 
 #define RTE_COMPONENT_IO_EXPANDER 0
@@ -134,7 +130,6 @@
 #define RTE_COMPONENT_THERMOMETER_NTC     1 // internal ADC + NTC
 #endif
 
-#define RTE_COMPONENT_VIO 1
 
 #define RTE_COMPONENT_FLASH_INTERNAL 1
 #define RTE_COMPONENT_I_FLASH        1
@@ -144,7 +139,7 @@
 
 #define RTE_COMPONENT_NVM_NOR_FLASH 1 // QSPI NOR  (exclusive with NAND)
 #if RTE_COMPONENT_NVM_NOR_FLASH
-#define RTE_COMPONENT_BLOCK_DEVICE_NOR_FLASH_MX66L2G45G 1
+#define RTE_COMPONENT_NVM_NOR_FLASH_CHIP WD_NOR_CHIP_MX66L2G45G // chip table in _wd_nor.h
 #endif
 #define RTE_COMPONENT_NVM_NAND_FLASH 0 // QSPI NAND (exclusive with NOR)
 #if RTE_COMPONENT_NVM_NAND_FLASH
@@ -201,12 +196,6 @@
 #define RTE_CMSIS_RTOS2_FreeRTOS
 #define RTE_RTOS_FreeRTOS_CONFIG_RTOS2
 #define RTE_RTOS_FreeRTOS_CORE
-
-/***************************************************************************************************************************************************************
- **********  Console print routing (used by _PF_Print_hal)
- **************************************************************************************************************************************************************/
-#define dprint(fmt, ...) wd_print_hal_print_uart1(fmt, ##__VA_ARGS__)
-#define mprint(fmt, ...) wd_print_hal_print_uart1(fmt, ##__VA_ARGS__)
 
 /***************************************************************************************************************************************************************
  **********  Watchdog / work buffer (library hooks, optional)

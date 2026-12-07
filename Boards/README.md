@@ -12,7 +12,7 @@
 | 보드 | MCU | 설명 |
 |---|---|---|
 | [STM32H743XI_Ref](STM32H743XI_Ref/) | STM32H743XI | 라이브러리 개발에 사용한 기준 보드 (모든 모듈 사용, 보드 시험) |
-| [STM32L496ZG_Generic](STM32L496ZG_Generic/) | STM32L496ZG | L4 계열 예시 설정 (빌드 검증만, 실제 보드 없음) |
+| [STM32L496ZG_Generic](STM32L496ZG_Generic/) | STM32L496ZG | L4 계열 예시 설정 (이 설정은 빌드 검증만. L4 계열 코드는 제품 보드에서 시험, `_Doc/COMPLIANCE.md` 6장) |
 
 ## 사용
 
@@ -27,5 +27,5 @@
 3. `wd_board.h` : CubeMX 핸들 이름이 다르면 `RTE_..._HANDLE` 재정의, 핀맵을 실제 배선으로 변경
 4. `wd_memory_map.h` : Flash / NVM 크기와 배치
 5. 검증 : `_Tools/wd_build_check.sh --family <h7|l4> -r <보드 CubeMX 프로젝트> -c Boards/<보드명> --strict --werror --headers`,
-   `_Tools/wd_module_check.sh --family <...> -r <...> -c Boards/<보드명>` (H7 이 아니면 `--no-template`)
+   `_Tools/wd_module_check.sh --family <...> -r <...> -c Boards/<보드명>` (Template 포함, 3.0.0)
 6. 이 파일의 보드 표에 추가

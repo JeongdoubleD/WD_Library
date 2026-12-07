@@ -8,7 +8,7 @@
 #  usage : _Tools/wd_build_check.sh -r <ref_cubemx_project> [-c <config_dir>] [-o <out_dir>]
 #                                   [--strict] [--werror] [--no-template] [--deps] [--core] [--headers]
 #    -r  reference CubeMX project root (contains Core/Inc, Drivers/, Middlewares/)
-#    -c  directory with wd config headers (default : WD_Library/_WD_Config_Template)
+#    -c  directory with wd config headers (default : Boards/<board of the family>, _Tools/wd_family.sh)
 #    -o  output directory for objects / logs (default : ./_build_check)
 #    --strict      target warning set of COMPLIANCE.md (-Wextra -Wconversion ...)
 #    --werror      treat warnings as errors
@@ -24,7 +24,7 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REF=""; CFG="$ROOT/WD_Library/_WD_Config_Template"; OUT="$ROOT/_build_check"
+REF=""; CFG=""; OUT="$ROOT/_build_check"
 STRICT=0; WERROR=0; TEMPLATE=1; DEPS=0; CORE=0; HEADERS=0
 
 while [ $# -gt 0 ]; do
@@ -54,6 +54,7 @@ if [ -n "$BIN" ]; then GCC="$BIN/arm-none-eabi-gcc"; NM="$BIN/arm-none-eabi-nm";
 command -v "$GCC" >/dev/null 2>&1 || [ -x "$GCC" ] || [ -x "$GCC.exe" ] || { echo "error : $GCC not found"; exit 2; }
 
 . "$ROOT/_Tools/wd_family.sh"
+[ -n "$CFG" ] || CFG="$ROOT/Boards/$WD_BOARD" # default : board configuration of the family (3.0.0)
 CPU="$WD_CPU"
 DEFS="$WD_DEFS"
 WARN="-Wall"

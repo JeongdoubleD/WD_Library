@@ -18,7 +18,7 @@
  **********  MCU / CubeMX peripheral headers
  **************************************************************************************************************************************************************/
 #include "main.h"
-#include "cmsis_os.h"
+#include "cmsis_os2.h"
 #include "dma.h"
 #include "usart.h"
 #include "quadspi.h"
@@ -31,7 +31,7 @@
 #include "spi.h"
 #include "tim.h"
 #include "gpio.h"
-#if (RTE_COMPONENT_THERMOMETER_NTC) || (RTE_COMPONENT_ADC_STM32H743XI)
+#if (RTE_COMPONENT_THERMOMETER_NTC) || (RTE_COMPONENT_ADC_INTERNAL)
 #include "adc.h"
 #endif
 
@@ -39,6 +39,7 @@
  **********  HAL handle mapping
  **************************************************************************************************************************************************************/
 /*--------------- Platform Time (us timer) ---------------*/
+/* timer instances (wd_drv_timer->Attach) need CC1 + 32-bit counter (TIM2 / TIM5) and _hal_callbacks.c; TIM7 : counter only */
 #define RTE_PLATFORM_TIME_HANDLE        htim7
 #define RTE_PLATFORM_TIME_REGISTER      TIM7
 #define RTE_PLATFORM_TIME_IRQ           TIM7_IRQn
@@ -47,25 +48,59 @@
 #define RTE_PLATFORM_TIME_LATENCY       4
 #define RTE_PLATFORM_TIME_MINIMUM_TIME  (10 + RTE_PLATFORM_TIME_LATENCY)
 
-/*--------------- Platform Print (console UART) ---------------*/
-#define RTE_PLATFORM_PRINT_BAUDRATE                 921600u
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER            (&Driver_USART1)
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER_NUMBER     1
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER_REGISTER   USART1
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER_HANDLE     (&huart1)
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ        USART1_IRQn
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ_DMA_TX DMA1_Channel4_IRQn /* USART1_TX : DMA1 channel 4 */
-#define RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ_DMA_RX DMA1_Channel5_IRQn /* USART1_RX : DMA1 channel 5 */
+/*--------------- NTC thermometer circuit (example values : replace with the board circuit) (_wd_ntc : EXCITATION -> SERIES_R -> node -> NTC -> GND) ---------------*/
+#define RTE_COMPONENT_THERMOMETER_NTC_R25_OHM      10000.0f /* NTCALUG02A103F161A */
+#define RTE_COMPONENT_THERMOMETER_NTC_BETA         3435.0f  /* B25/85 */
+#define RTE_COMPONENT_THERMOMETER_NTC_SERIES_OHM   330.0f   /* R246 */
+#define RTE_COMPONENT_THERMOMETER_NTC_EXCITATION_V 3.0f     /* LM4040 3.0 V reference */
+#define RTE_COMPONENT_THERMOMETER_NTC_ADC_VREF_V   3.3f     /* VDDA */
+
+/*--------------- RTC : clock source from CubeMX (WD_RTC_CLOCK_CUBEMX, default) ---------------*/
+
+/*--------------- start-up (Template _main.c) ---------------*/
+#define WD_BOARD_VECTOR_TABLE 0x08010800UL /* application behind the bootloader (+ 2 KB firmware header) : see wd_memory_map.h */
+/* CubeMX peripheral init calls of this board (MX_xxx_Init) - example list */
+#if (RTE_COMPONENT_THERMOMETER_NTC) || (RTE_COMPONENT_ADC_INTERNAL)
+#define WD_BOARD_MX_ADC_INIT() MX_ADC1_Init()
+#else
+#define WD_BOARD_MX_ADC_INIT() ((void)0)
+#endif
+#if !defined(RTE_PLATFORM_TIME_RTC) || (RTE_PLATFORM_TIME_RTC)
+#define WD_BOARD_MX_RTC_INIT() MX_RTC_Init()
+#else
+#define WD_BOARD_MX_RTC_INIT() ((void)0)
+#endif
+#if (RTE_COMPONENT_CAN)
+#define WD_BOARD_MX_CAN_INIT() MX_CAN1_Init()
+#else
+#define WD_BOARD_MX_CAN_INIT() ((void)0)
+#endif
+#define WD_BOARD_MX_INIT()      \
+    do {                        \
+        MX_GPIO_Init();         \
+        MX_DMA_Init();          \
+        WD_BOARD_MX_ADC_INIT();         \
+        WD_BOARD_MX_CAN_INIT();         \
+        MX_QUADSPI_Init();      \
+        WD_BOARD_MX_RTC_INIT();          \
+        MX_SPI1_Init();         \
+        MX_TIM7_Init();         \
+        MX_UART5_Init();        \
+        MX_USART1_UART_Init();  \
+    } while (0)
+
+/*--------------- Console UART (_wd_uart : wd_uart_console_open) ---------------*/
+#define RTE_PLATFORM_CONSOLE_UART_HANDLE (&huart1)    /* any HAL UART handle : USART / UART / LPUART */
+#define RTE_PLATFORM_CONSOLE_UART_IRQ    USART1_IRQn  /* Template : interrupt priority */
 
 /*--------------- Component / service HAL handles (differences from the module defaults) ---------------*/
 #define RTE_COMPONENT_INTERFACE_ETHERNET_DRIVER_HANDLE (&hspi1)    /* W6100 (L496 : SPI1..3)  */
-#define RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL      5           /* print_hal channel UART5 */
 #define RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE       (&huart5)
 #define RTE_SERVICE_PROTOCOL_FACTORY_UART_DMA_IRQ      DMA2_Channel2_IRQn /* UART5_RX : DMA2 channel 2 */
 #define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT      GPIOE       /* QUADSPI IO2 : PE14 AF10 */
 #define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN            GPIO_PIN_14
 #define RTE_COMPONENT_NVM_NOR_FLASH_DQ2_AF             GPIO_AF10_QUADSPI
-/* defaults that fit this board : hrtc, htim7, huart1, huart5, hqspi (NOR), hadc1 (NTC), hcan1 (bxCAN) */
+/* defaults that fit this board : hrtc, htim7, hqspi (NOR), hadc1 (NTC), hcan1 (bxCAN) */
 
 /* fatal board error called by components when a HAL init fails (default : CubeMX Error_Handler()) */
 //#define WD_BOARD_ERROR_HANDLER()                                              Error_Handler()
@@ -91,40 +126,6 @@
 
 #define RTE_CONFIG_IDLE_PIN_NC 0
 
-#define RTE_PORT_LED_STATUS \
-    (uint32_t)((WD_PB_0) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_LED_POWER \
-    (uint32_t)((WD_PB_1) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_LED_ERROR \
-    (uint32_t)((WD_PB_10) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_LED_RUN \
-    (uint32_t)((WD_PB_11) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_LED_ADC \
-    (uint32_t)((WD_PB_12) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_LED_DDS \
-    (uint32_t)((WD_PB_13) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_LED_COMM \
-    (uint32_t)((WD_PB_14) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_CTRL_MUX_A \
-    (uint32_t)((WD_PG_2) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_CTRL_MUX_B \
-    (uint32_t)((WD_PG_3) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_CTRL_SHDN \
-    (uint32_t)((WD_PG_4) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_CTRL_VAC_AMP \
-    (uint32_t)((WD_PG_5) | WD_GPIO_ON_SET_OFF_CLEAR | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_CTRL_LDO_5VA \
-    (uint32_t)((WD_PG_6) | WD_GPIO_ON_SET_OFF_CLEAR | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_CTRL_FAN \
-    (uint32_t)((WD_PG_7) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_MUX_CAP_SEL1 \
-    (uint32_t)((WD_PE_2) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_MUX_CAP_SEL2 \
-    (uint32_t)((WD_PE_3) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_MUX_CAP_SEL3 \
-    (uint32_t)((WD_PE_4) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
-#define RTE_PORT_MUX_CAP_SEL4 \
-    (uint32_t)((WD_PE_5) | WD_GPIO_ON_CLEAR_OFF_SET | WD_GPIO_OUTPUT_PP_PULL_NONE)
 
 /* soft SPI (DigiPOT, DDS, ADC control) */
 #define RTE_PORT_SW_SPI_MISO \

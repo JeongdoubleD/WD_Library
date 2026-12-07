@@ -11,7 +11,9 @@
 #ifndef WD_SERVICE_WD_NET_CAN_H
 #define WD_SERVICE_WD_NET_CAN_H
 
-#include "wd.h"
+#include "wd_core.h"
+#include "_wd_can.h"
+#include "_wd_net.h"
 
 #if (RTE_SERVICE_NET_CAN)
 

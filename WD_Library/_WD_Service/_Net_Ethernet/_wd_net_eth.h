@@ -15,7 +15,9 @@
 extern "C" {
 #endif
 
-#include "wd.h"
+#include "wd_core.h"
+#include "_wd_eth.h"
+#include "_wd_net.h"
 
 #if (RTE_SERVICE_NET_ETHERNET) /* module switched off : header is empty (2.0.1, request #4) */
 

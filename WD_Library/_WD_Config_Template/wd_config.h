@@ -2,7 +2,8 @@
  * Copyright (c) 2025-2026 DoubleD
  */
 /*************************** (C) COPYRIGHT DoubleD *****************************
- * @file    wd_config.h   (TEMPLATE - copy into your project and edit)
+ * @file    wd_config.h    (TEMPLATE - family neutral : copy into Core/_Config and fill in; every board value here is a placeholder.
+ *  Complete board examples : Boards/STM32H743XI_Ref (H7), Boards/STM32L496ZG_Generic (L4))
  * @brief   WD Library feature selection (RTE_xxx) and project parameters
  *
  *  - 1 : module compiled / enabled,  0 : disabled
@@ -15,7 +16,7 @@
 /***************************************************************************************************************************************************************
  **********  Project identity  (used by CLI / Firmware service / Environment defaults)
  **************************************************************************************************************************************************************/
-#define RTE_CONFIG_PLATFORM_NAME      "WD-STM32H743"
+#define RTE_CONFIG_PLATFORM_NAME      "WD-STM32L496"
 #define RTE_CONFIG_FIRMWARE_VERSION   "WD Application 1.0.0"
 #define RTE_CONFIG_BOOTLOADER_VERSION "WD Bootloader 1.0.0"
 #define RTE_CONFIG_HARDWARE_VERSION   1
@@ -45,7 +46,7 @@
 #endif
 
 #define RTE_PLATFORM_RTT           0
-#define RTE_FPU_TYPE               2 // 2 : Double + Single precision FPU
+#define RTE_FPU_TYPE               2 // fpu_t : 2 = float (f32), otherwise double (f64)
 #define WD_CONF_DMA_ALIGNMENT_SIZE 32
 
 #define RTE_COMPONENT_CLI_TERMINAL (Console)
@@ -85,10 +86,9 @@
 /***************************************************************************************************************************************************************
  **********  Platform  (core modules of _WD_Core are always built : interface / print / time / gpio / toolkit / buffers)
  **************************************************************************************************************************************************************/
-#define RTE_PLATFORM_PRINT_HAL    1 // UART console back-end (_PF_Print_hal)
-#define RTE_PLATFORM_PRINT_SERIAL 1
-#define RTE_PLATFORM_PRINT_TELNET 1 // Telnet console back-end (_Component_Ethernet/_wd_eth_telnet)
-#define RTE_PLATFORM_FFT          1
+#define RTE_PLATFORM_UART         1 // UART channels on HAL handles + UART console (_wd_uart)
+#define RTE_PLATFORM_PRINT_TELNET 0 // Telnet console back-end (_Component_Ethernet/_wd_eth_telnet)
+#define RTE_PLATFORM_FFT          0
 #define RTE_PLATFORM_TIME_RTC     1 // 0 : no RTC (CubeMX without RTC) - calendar = software seconds counter, lost at reset
 
 /***************************************************************************************************************************************************************
@@ -104,18 +104,15 @@
  **************************************************************************************************************************************************************/
 #define RTE_COMPONENT_CLI 0 /* CLI service : not part of this distribution */
 
-#define RTE_COMPONENT_ADC 1
+#define RTE_COMPONENT_ADC 0
 #if RTE_COMPONENT_ADC
-#define RTE_COMPONENT_ADC_ADS127      0
-#define RTE_COMPONENT_ADC_AD4134      1
-#define RTE_COMPONENT_ADC_STM32H743XI 1 // internal ADC (NTC thermometer)
+#define RTE_COMPONENT_ADC_AD4134   0 // AD4134 (= AD7134) : chip driver + data capture (measurement = project)
+#define RTE_COMPONENT_ADC_INTERNAL 1 // MCU ADC (NTC thermometer)
 #endif
 
-#define RTE_COMPONENT_DDS 1
+#define RTE_COMPONENT_DDS 0
 #if RTE_COMPONENT_DDS
-#define RTE_COMPONENT_DDS_AD9837_MAIN 1
-#define RTE_COMPONENT_DDS_AD9837_SUB  1
-#define RTE_COMPONENT_DDS_STM32H743XI 0
+#define RTE_COMPONENT_DDS_AD9837 1 // AD9837 chip driver (operation : MCLK source, waveform = project)
 #endif
 
 #define RTE_COMPONENT_IO_EXPANDER 0
@@ -123,18 +120,17 @@
 #define RTE_COMPONENT_IO_EXPANDER_MCP23017 0
 #endif
 
-#define RTE_COMPONENT_DIGIPOT 1
+#define RTE_COMPONENT_DIGIPOT 0
 #if RTE_COMPONENT_DIGIPOT
 #define RTE_COMPONENT_DIGIPOT_AD5235 1
 #endif
 
-#define RTE_COMPONENT_THERMOMETER 1
+#define RTE_COMPONENT_THERMOMETER 0
 #if RTE_COMPONENT_THERMOMETER
 #define RTE_COMPONENT_THERMOMETER_DS18B20 0 // 1-Wire DS18B20  (exclusive with NTC)
 #define RTE_COMPONENT_THERMOMETER_NTC     1 // internal ADC + NTC
 #endif
 
-#define RTE_COMPONENT_VIO 1
 
 #define RTE_COMPONENT_FLASH_INTERNAL 1
 #define RTE_COMPONENT_I_FLASH        1
@@ -142,9 +138,9 @@
 #define RTE_COMPONENT_BLOCK_DEVICE_I_FLASH 1
 #endif
 
-#define RTE_COMPONENT_NVM_NOR_FLASH 1 // QSPI NOR  (exclusive with NAND)
+#define RTE_COMPONENT_NVM_NOR_FLASH 0 // QSPI NOR  (exclusive with NAND)
 #if RTE_COMPONENT_NVM_NOR_FLASH
-#define RTE_COMPONENT_BLOCK_DEVICE_NOR_FLASH_MX66L2G45G 1
+#define RTE_COMPONENT_NVM_NOR_FLASH_CHIP WD_NOR_CHIP_XT25F16B /* 102 MCZ board */ // chip table in _wd_nor.h
 #endif
 #define RTE_COMPONENT_NVM_NAND_FLASH 0 // QSPI NAND (exclusive with NOR)
 #if RTE_COMPONENT_NVM_NAND_FLASH
@@ -152,19 +148,19 @@
 #endif
 #define RTE_NVM_DATA_FLASH 0
 
-#define RTE_COMPONENT_SDRAM 1
+#define RTE_COMPONENT_SDRAM 0
 #if RTE_COMPONENT_SDRAM
 #define RTE_COMPONENT_SDRAM_IS42S32800G 1
 #endif
 
-#define RTE_COMPONENT_CAN 1
+#define RTE_COMPONENT_CAN 0
 
-#define RTE_COMPONENT_NETWORK 1
+#define RTE_COMPONENT_NETWORK 0
 #if RTE_COMPONENT_NETWORK
-#define RTE_COMPONENT_INTERFACE_ETHERNET       1
+#define RTE_COMPONENT_INTERFACE_ETHERNET       0
 #define RTE_COMPONENT_INTERFACE_ETHERNET_W6100 1
-#define RTE_COMPONENT_INTERFACE_ETHERNET_DEBUG 1
-#define RTE_COMPONENT_PROTOCOL_FACTORY         1 // firmware download (Z-Modem style) protocol
+#define RTE_COMPONENT_INTERFACE_ETHERNET_DEBUG 0
+#define RTE_COMPONENT_PROTOCOL_FACTORY         0 // firmware download (Z-Modem style) protocol
 #endif
 
 /***************************************************************************************************************************************************************
@@ -181,8 +177,8 @@
 #endif
 
 #define RTE_SERVICE_NET_BLE      0
-#define RTE_SERVICE_NET_CAN      1
-#define RTE_SERVICE_NET_ETHERNET 1
+#define RTE_SERVICE_NET_CAN      0
+#define RTE_SERVICE_NET_ETHERNET 0
 #define RTE_SERVICE_NET_S2E      0
 #define RTE_SERVICE_NET_SERIAL   0
 #define RTE_SERVICE_NET_WIFI     0
@@ -192,7 +188,7 @@
 #define RTE_SERVICE_NET_QUEUE_SIZE             16
 
 #define RTE_SERVICE_MMU      1
-#define RTE_SERVICE_FIRMWARE 1
+#define RTE_SERVICE_FIRMWARE 0
 
 /***************************************************************************************************************************************************************
  **********  RTOS package selection (CMSIS-RTOS2 on FreeRTOS)
@@ -201,12 +197,6 @@
 #define RTE_CMSIS_RTOS2_FreeRTOS
 #define RTE_RTOS_FreeRTOS_CONFIG_RTOS2
 #define RTE_RTOS_FreeRTOS_CORE
-
-/***************************************************************************************************************************************************************
- **********  Console print routing (used by _PF_Print_hal)
- **************************************************************************************************************************************************************/
-#define dprint(fmt, ...) wd_print_hal_print_uart1(fmt, ##__VA_ARGS__)
-#define mprint(fmt, ...) wd_print_hal_print_uart1(fmt, ##__VA_ARGS__)
 
 /***************************************************************************************************************************************************************
  **********  Watchdog / work buffer (library hooks, optional)

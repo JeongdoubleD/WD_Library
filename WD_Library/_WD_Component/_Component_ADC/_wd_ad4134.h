@@ -3,256 +3,110 @@
  * Portions Copyright 2020(c) Analog Devices, Inc. (no-OS ad713x driver, BSD-3-Clause)
  */
 /*
- * _wd_ad4134.h
+ * _wd_ad4134.h : AD4134 24-bit ADC - chip driver + data capture (3.1.0, 3.0.0 : _wd_ad4134.h)
  *
- *  Created on: Jan 15, 2025
- *      Author: doubled
+ *  AD4134 = AD7134 : same chip under a new name (function 100 % the same). Boards / products with an AD7134 use
+ *  this driver as it is. The chip code comes from the ADI no-OS "ad713x" driver (internal ad713x_xxx names kept
+ *  for the source); the AD7132 / AD7136 parts of that driver were removed (3.1.0).
+ *
+ *  Chip    : registers through soft SPI (RTE_PORT_SW_SPI_ADC_CS / SCLK / MOSI / MISO), ODR, digital filter,
+ *            phase delay.
+ *  Capture : each DOUTx goes to a SPI slave (DCLK = SCK, ODR frame = NSS) received by circular DMA into a
+ *            buffer of the application. Half / full buffer events go to the application callback.
+ *            The application decides what to do with the samples (sampling policy, analysis = project code).
+ *
+ *  Board (wd_board.h), per channel n = 0 .. RTE_COMPONENT_ADC_AD4134_CHANNELS - 1 :
+ *      RTE_COMPONENT_ADC_AD4134_CHn_HANDLE    data SPI handle (CubeMX : slave, RX DMA)
+ *      RTE_COMPONENT_ADC_AD4134_CHn_SCK_PORT  SCK pin of that SPI (GPIOx) for the synchronized start,
+ *      RTE_COMPONENT_ADC_AD4134_CHn_SCK_PIN   pin number 0..15     (port NULL : start not synchronized)
+ *
+ *  The project owns the HAL SPI callbacks and calls (Template _hal_callbacks.c) :
+ *      HAL_SPI_RxHalfCpltCallback -> wd_ad4134_spi_rx_half_handler(hspi)
+ *      HAL_SPI_RxCpltCallback     -> wd_ad4134_spi_rx_cplt_handler(hspi)
+ *      HAL_SPI_ErrorCallback      -> wd_ad4134_spi_error_handler(hspi)
  */
 
 #ifndef WD_COMPONENT_WD_AD4134_H
 #define WD_COMPONENT_WD_AD4134_H
 
-#include "_wd_adc.h"
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+#include "wd_core.h"
 #include "_wd_softspi.h"
 
-#if 1 // 토글
-#if (RTE_COMPONENT_ADC_AD4134)
+#if (RTE_COMPONENT_ADC_AD4134) /* module switched off : header is empty */
 
-/***************************************************************************************************************************************************************
- **********  ADC Driver
- **************************************************************************************************************************************************************/
-// SPI1~5 배선이 바뀌면 이 정의부만 수정하면 됨 (내부 로직은 변경 불필요)
-#ifndef RTE_COMPONENT_ADC_AD4134_V_DRIVER_HANDLE
-#define RTE_COMPONENT_ADC_AD4134_V_DRIVER_HANDLE (&hspi1)
+#ifndef RTE_COMPONENT_ADC_AD4134_CHANNELS
+#define RTE_COMPONENT_ADC_AD4134_CHANNELS 3 /* captured DOUT channels, 1 .. 4 */
 #endif
-#ifndef RTE_COMPONENT_ADC_AD4134_V_DRIVER_REGISTER
-#define RTE_COMPONENT_ADC_AD4134_V_DRIVER_REGISTER SPI1
+#ifndef RTE_COMPONENT_ADC_AD4134_SPI_BAUDRATE
+#define RTE_COMPONENT_ADC_AD4134_SPI_BAUDRATE 10000000U /* register soft SPI */
 #endif
-#ifndef RTE_COMPONENT_ADC_AD4134_I_DRIVER_HANDLE
-#define RTE_COMPONENT_ADC_AD4134_I_DRIVER_HANDLE (&hspi2)
+#define WD_AD4134_CHANNELS    ((uint32_t)(RTE_COMPONENT_ADC_AD4134_CHANNELS))
+#define WD_AD4134_SAMPLE_SIZE 3U /* bytes per sample (24 bit, MSB first) */
+
+#if (RTE_COMPONENT_ADC_AD4134_CHANNELS < 1) || (RTE_COMPONENT_ADC_AD4134_CHANNELS > 4)
+#error "RTE_COMPONENT_ADC_AD4134_CHANNELS : 1 .. 4"
 #endif
-#ifndef RTE_COMPONENT_ADC_AD4134_I_DRIVER_REGISTER
-#define RTE_COMPONENT_ADC_AD4134_I_DRIVER_REGISTER SPI2
-#endif
-#ifndef RTE_COMPONENT_ADC_AD4134_CH3_DRIVER_HANDLE
-#define RTE_COMPONENT_ADC_AD4134_CH3_DRIVER_HANDLE (&hspi3)
-#endif
-#ifndef RTE_COMPONENT_ADC_AD4134_CH3_DRIVER_REGISTER
-#define RTE_COMPONENT_ADC_AD4134_CH3_DRIVER_REGISTER SPI3
-#endif
-#ifndef RTE_COMPONENT_ADC_AD4134_CH4_DRIVER_HANDLE
-#define RTE_COMPONENT_ADC_AD4134_CH4_DRIVER_HANDLE (&hspi5)
-#endif
-#ifndef RTE_COMPONENT_ADC_AD4134_CH4_DRIVER_REGISTER
-#define RTE_COMPONENT_ADC_AD4134_CH4_DRIVER_REGISTER SPI5
+#if !defined(RTE_COMPONENT_ADC_AD4134_CH0_HANDLE)
+#error "RTE_COMPONENT_ADC_AD4134 : define RTE_COMPONENT_ADC_AD4134_CHn_HANDLE / _SCK_PORT / _SCK_PIN in wd_board.h"
 #endif
 
-
-#define WD_ADC_DATA_SAMPLE_UNDER_NUMBER 8192
-
-#define WD_ADC_DATA_SKIP_DATA_CALLBACK 128
-#define WD_ADC_DATA_SKIP_CYCLE         1
-
-#define WD_ADC_FILTER_FIR_BANDWITDH_1 (fpu_t)0.10825
-#define WD_ADC_FILTER_FIR_BANDWITDH_4 (fpu_t)0.433
-
-#define WD_ADC_CH4_ENABLE             0 // 1: CH4(SPI5) 활성화, 0: 비활성화
-#define WD_ADC_DATA_CHANNEL_NUMBER    3 //3
-#define WD_ADC_DATA_AVERAGE_NUMBER    1
-#define WD_ADC_VOLTAGE_RMS_FACTOR     1.0
-#define WD_ADC_DATA_SAMPLE_MIN_NUMBER 16
 
 typedef enum {
-#if 0
-  WDIF_FLAG_INITIALIZED             = (1UL <<  0),
-  WDIF_FLAG_POWERED                 = (1UL <<  1),
-  WDIF_FLAG_CONFIGURED              = (1UL <<  2),
+    WD_AD4134_FILTER_FIR = 0, /* wideband FIR (fir_narrow : 0.108 x ODR band instead of 0.433 x ODR) */
+    WD_AD4134_FILTER_SINC3 = 1,
+    WD_AD4134_FILTER_SINC6 = 2,
+} wd_ad4134_filter_t;
+
+/** @brief data event : ch = 0 .. channels-1, dir = WD_DIR_HALF (first half filled) / WD_DIR_FULL (second half). Interrupt context */
+typedef void (*wd_ad4134_data_fn_t)(uint32_t ch, uint32_t dir);
+/** @brief error event : WD_SPI_SOFT_EVENT_DATA_LOST (overrun) / _MODE_FAULT. Interrupt context */
+typedef void (*wd_ad4134_error_fn_t)(uint32_t ch, uint32_t event);
+
+/* ----------------------------------------------------------------------------- chip */
+/** @brief Register SPI + data SPIs (slave) + chip init (FIR, no phase delay, DCLK 48 MHz, ODR 0). Once */
+int32_t wd_ad4134_initialize(void);
+int32_t wd_ad4134_reinitialize(void); /* data SPIs back to the initial state + chip init again */
+int32_t wd_ad4134_set_odr(fpu_t sps);   /* output data rate [Hz], 0 : stop */
+int32_t wd_ad4134_get_odr(fpu_t *sps);  /* NULL : read back only (log) */
+int32_t wd_ad4134_set_filter(uint32_t ch, wd_ad4134_filter_t filter, uint32_t fir_narrow);
+int32_t wd_ad4134_set_phase_delay(uint32_t ch, uint32_t clocks); /* 0 / 1 / 2 MCLK */
+int32_t wd_ad4134_reg_read(uint8_t reg, uint8_t *data);
+int32_t wd_ad4134_reg_write(uint8_t reg, uint8_t data);
+void wd_ad4134_print_id(void); /* id / status registers to the debug log */
+
+/* ----------------------------------------------------------------------------- capture */
+/**
+ * @brief Start circular DMA receive on every channel, synchronized (see header).
+ * @param buf   one buffer per channel, bytes each (even; with D-Cache : WD_CONF_DMA_ALIGNMENT_SIZE aligned address and size,
+ *              placed with WD_SECTION_DMA)
+ * @param bytes buffer size per channel, max 65535
+ */
+int32_t wd_ad4134_capture_start(uint8_t *const buf[WD_AD4134_CHANNELS], uint32_t bytes,
+                                wd_ad4134_data_fn_t on_data, wd_ad4134_error_fn_t on_error);
+void wd_ad4134_capture_abort(void);              /* stop the DMA receives */
+void wd_ad4134_capture_stop(void);               /* abort + data SPIs back to the initial state */
+void wd_ad4134_capture_stop_channel(uint32_t ch); /* interrupt safe : DMA + SPI of one channel off */
+uint32_t wd_ad4134_capture_dma_remaining(uint32_t ch); /* DMA counter (bytes left until the buffer end) */
+
+/** @brief 24-bit two's complement sample (MSB first) -> int32 */
+static inline int32_t wd_ad4134_sample(const uint8_t *p) {
+    return (int32_t)(((p[0] & 0x80U) ? 0xFF000000UL : 0UL) | ((uint32_t)p[0] << 16) |
+                     ((uint32_t)p[1] << 8) | (uint32_t)p[2]);
+}
+
+/* HAL SPI callback handlers (project callbacks call these; other SPI handles are ignored) */
+void wd_ad4134_spi_rx_half_handler(SPI_HandleTypeDef *hspi);
+void wd_ad4134_spi_rx_cplt_handler(SPI_HandleTypeDef *hspi);
+void wd_ad4134_spi_error_handler(SPI_HandleTypeDef *hspi);
+
+#endif /* RTE_COMPONENT_ADC_AD4134 */
+
+#if defined(__cplusplus)
+}
 #endif
-    // Specific
-    WD_ADC_AD4134_FLAG_SPECIFIC = (1UL << 3),
-} wd_ad4134_flag_t;
-
-typedef enum {
-    WD_ADC_AD4134_EVENT_V_COMPLETE = (1UL << 0),
-    WD_ADC_AD4134_EVENT_V_TIMEOUT = (1UL << 1),
-    WD_ADC_AD4134_EVENT_V_ERROR = (1UL << 2),
-    WD_ADC_AD4134_EVENT_I_COMPLETE = (1UL << 3),
-    WD_ADC_AD4134_EVENT_I_TIMEOUT = (1UL << 4),
-    WD_ADC_AD4134_EVENT_I_ERROR = (1UL << 5),
-    WD_ADC_AD4134_EVENT_CH3_COMPLETE = (1UL << 6),
-    WD_ADC_AD4134_EVENT_CH3_TIMEOUT = (1UL << 7),
-    WD_ADC_AD4134_EVENT_CH3_ERROR = (1UL << 8),
-    WD_ADC_AD4134_EVENT_CH4_COMPLETE = (1UL << 9),
-    WD_ADC_AD4134_EVENT_CH4_TIMEOUT = (1UL << 10),
-    WD_ADC_AD4134_EVENT_CH4_ERROR = (1UL << 11),
-} wd_ad4134_event_t;
-
-typedef struct {
-    uint32_t Complete;
-    uint32_t Position;
-    int32_t Peak;
-} wd_ad4134_adc_zcd_t;
-
-typedef struct {
-    uint32_t ZCD_Start;
-    uint32_t ZCD_End;
-    fpu_t Frequency;
-    int32_t DC_Offset;
-    uint32_t RMS;
-    int32_t Maximum;
-    int32_t Peak_Positive;
-    int32_t Peak_Negative;
-    int32_t Sample_SUM;
-} wd_ad4134_adc_data_analysis_t;
-
-typedef struct {
-    uint32_t Time_Stamp;
-    int32_t Count;
-    fpu_t Frequency;
-    int32_t DC_Offset;
-    uint32_t RMS;
-    int32_t Maximum;
-    int32_t Peak_Positive;
-    int32_t Peak_Negative;
-    int32_t Sample_SUM;
-} wd_ad4134_adc_data_average_t;
-
-typedef struct {
-    wd_adc_status_t Status;
-    uint32_t Option;
-    wd_ad4134_adc_data_analysis_t Data;
-    wd_ad4134_adc_data_average_t Average;
-    wd_ad4134_adc_data_average_t Average_Raw;
-} wd_ad4134_adc_data_t;
-
-typedef struct {
-    fpu_t Factor_Frequency;
-    fpu_t Factor_Phase;
-} wd_ad4134_adc_calibration_t;
-
-typedef struct wd_adc_ad4134_capabilities_s {
-    uint32_t BaudRate;
-} wd_ad4134_capabilities_t;
-
-typedef struct wd_adc_ad4134_xfer_s {
-    int32_t *V_Buf;
-    int32_t *I_Buf;
-    int32_t *CH3_Buf;
-    int32_t *CH4_Buf;
-    uint32_t Num;
-    uint32_t Under_Num;
-    uint32_t Mode;
-    uint32_t Cnt[WD_ADC_DATA_CHANNEL_NUMBER];
-    uint32_t Method;
-    uint32_t Ignore;
-    uint32_t Offset;
-    uint32_t Skip_Data_Callback_Num;
-    uint32_t Skip_Data_Callback_Cnt[WD_ADC_DATA_CHANNEL_NUMBER];
-    uint32_t Skip_Cycle_Num;
-    uint32_t Skip_Cycle_Cnt[WD_ADC_DATA_CHANNEL_NUMBER];
-} wd_ad4134_xfer_t;
-
-typedef struct wd_adc_ad4134_info_s {
-    void *Owner;
-    uint32_t Time_Stamp;
-    uint32_t Time_Wait;
-    uint32_t Timeout;
-    uint32_t Timer;
-    wd_adc_signal_event_t CB_Event;
-    wd_adc_status_t volatile Status_V;
-    wd_adc_status_t volatile Status_I;
-    wd_adc_status_t volatile Status_CH3;
-    wd_adc_status_t volatile Status_CH4;
-    int32_t volatile Flags;
-    uint32_t volatile Event;
-    uint32_t volatile Event_V;
-    uint32_t volatile Event_I;
-    uint32_t volatile Event_CH3;
-    uint32_t volatile Event_CH4;
-    wd_ad4134_xfer_t volatile Xfer;
-    uint32_t Skip_Data_Callback;
-    uint32_t Skip_Cycle;
-    uint32_t Average_Number;
-    uint32_t Mode;
-    fpu_t Frequency;
-    uint32_t Sampling_Number; // FFT Size
-    uint32_t Sampling_Count;  // FFT Size / Cycle
-    uint32_t Sampling_Cycle_Number;
-    uint32_t Sampling_Under;
-    fpu_t Sampling_Frequency;
-    fpu_t Sampling_Rate;          // Sampling_Frequency / Sampling_Number
-    uint32_t Cycle_Number;        // 설정된 Cycle 횟수
-    uint32_t Sync_Settle_Time_ms; // V/I 동기화용 settling time (0이면 기존 방식)
-
-    uint8_t V_Buf[WD_ADC_DATA_SAMPLE_UNDER_NUMBER * 2][WD_ADC_DATA_SIZE] __ALIGNED(
-        WD_CONF_DMA_ALIGNMENT_SIZE);
-    uint8_t I_Buf[WD_ADC_DATA_SAMPLE_UNDER_NUMBER * 2][WD_ADC_DATA_SIZE] __ALIGNED(
-        WD_CONF_DMA_ALIGNMENT_SIZE);
-    uint8_t CH3_Buf[WD_ADC_DATA_SAMPLE_UNDER_NUMBER * 2][WD_ADC_DATA_SIZE] __ALIGNED(
-        WD_CONF_DMA_ALIGNMENT_SIZE);
-    uint8_t CH4_Buf[WD_ADC_DATA_SAMPLE_UNDER_NUMBER * 2][WD_ADC_DATA_SIZE] __ALIGNED(
-        WD_CONF_DMA_ALIGNMENT_SIZE);
-
-    uint32_t Debug_Time_Component_ADC;
-    uint32_t Debug_Time_Component_ADC_Read;
-    uint32_t Debug_Time_Component_ADC_V;
-    uint32_t Debug_Time_Component_ADC_I;
-    uint32_t Debug_Time_Component_ADC_CH3;
-    uint32_t Debug_Time_Component_ADC_CH4;
-
-    uint32_t Debug_Time_Component_ADC_Stamp;
-    uint32_t Debug_Time_Component_ADC_Read_Stamp;
-    uint32_t Debug_Time_Component_ADC_V_Stamp;
-    uint32_t Debug_Time_Component_ADC_I_Stamp;
-    uint32_t Debug_Time_Component_ADC_CH3_Stamp;
-    uint32_t Debug_Time_Component_ADC_CH4_Stamp;
-
-    wd_ad4134_adc_data_t ADC_Data[WD_ADC_DATA_CHANNEL_NUMBER];
-    wd_ad4134_adc_calibration_t Calibration;
-} wd_ad4134_info_t;
-
-typedef struct wd_adc_ad4134_io_s {
-    uint32_t RESET;
-} wd_ad4134_io_t;
-
-typedef const struct wd_adc_ad4134_resources_s {
-    wd_ad4134_capabilities_t Capabilities;
-    wd_ad4134_info_t *Info;
-    wd_ad4134_io_t IO;
-    wd_softspi_resources_t *Drv;
-    SPI_HandleTypeDef *Handle_V;
-    SPI_TypeDef *Reg_V;
-    SPI_HandleTypeDef *Handle_I;
-    SPI_TypeDef *Reg_I;
-    SPI_HandleTypeDef *Handle_CH3;
-    SPI_TypeDef *Reg_CH3;
-    SPI_HandleTypeDef *Handle_CH4;
-    SPI_TypeDef *Reg_CH4;
-    int32_t (*Start)(void);
-    int32_t (*Lock)(void);
-    int32_t (*Unlock)(void);
-    void *Private;
-} wd_ad4134_resources_t;
-
-extern wd_adc_driver_adc_ac_t wd_drv_adc_ac;
-extern wd_ad4134_resources_t *const wd_ad4134_res_adc_ac;
-/* driver event callback and SPI completion / error dispatch (SPI driver shim or HAL callbacks) */
-void wd_adc_ad4134_callback(uint32_t event);
-void wd_ad4134_spi_complete_handler(SPI_TypeDef *reg);
-void wd_ad4134_spi_error_handler(SPI_TypeDef *reg, uint32_t event);
-
-#ifndef NDEBUG
-typedef struct wd_debug_adc_ad4134_s {
-    wd_ad4134_resources_t *Resource;
-    wd_ad4134_info_t *Info;
-    wd_adc_driver_adc_ac_t *Driver;
-} const wd_ad4134_debug_adc_ad4134_t;
-
-extern wd_ad4134_debug_adc_ad4134_t wd_ad4134_dbg_adc_ad4134;
-#endif
-
-#endif //#if (RTE_COMPONENT_ADC_AD4134)
-#endif //	#if 1 // 토글
-
 
 #endif /* WD_COMPONENT_WD_AD4134_H */

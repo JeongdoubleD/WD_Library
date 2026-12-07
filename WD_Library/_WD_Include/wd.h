@@ -39,11 +39,8 @@
 /***************************************************************************************************************************************************************
  **********  Platform
  **************************************************************************************************************************************************************/
-#if (RTE_PLATFORM_PRINT_HAL)
-#include "_wd_print_hal.h"
-#endif
-#if (RTE_PLATFORM_PRINT_SERIAL)
-#include "_wd_print_serial.h"
+#if (RTE_PLATFORM_UART)
+#include "_wd_uart.h"
 #endif
 #if (RTE_PLATFORM_FFT)
 #include "_wd_fft.h"
@@ -77,27 +74,13 @@
 #endif
 
 #if (RTE_COMPONENT_ADC)
-#include "_wd_adc.h"
-#if (RTE_COMPONENT_ADC_ADS127)
-#include "_wd_ads127l.h"
-#endif
 #if (RTE_COMPONENT_ADC_AD4134)
 #include "_wd_ad4134.h"
 #endif
 #endif
 
 #if (RTE_COMPONENT_DDS)
-#include "_wd_dds.h"
-#if (RTE_COMPONENT_ADC_AD4134)
-#include "_wd_ad9837_all.h"
-#else
-#if (RTE_COMPONENT_DDS_AD9837_MAIN)
 #include "_wd_ad9837.h"
-#endif
-#if (RTE_COMPONENT_DDS_AD9837_SUB)
-#include "_wd_ad9837_sub.h"
-#endif
-#endif
 #endif
 
 #if (RTE_COMPONENT_DIGIPOT_AD5235)
@@ -136,9 +119,6 @@
 #include "_wd_ntc.h"
 #endif
 #endif
-#if (RTE_COMPONENT_VIO)
-#include "_wd_vio.h"
-#endif
 
 /***************************************************************************************************************************************************************
  **********  Services
@@ -146,7 +126,7 @@
 #if (RTE_SERVICE_MMU)
 #include "_wd_mmu.h"
 #endif
-#if (RTE_SERVICE_NET_CAN) || (RTE_SERVICE_NET_ETHERNET)
+#if (RTE_SERVICE_NET_CAN) || (RTE_SERVICE_NET_ETHERNET) || (RTE_SERVICE_NET_SERIAL)
 #include "_wd_net.h"
 #endif
 #if (RTE_SERVICE_NET_CAN)
@@ -154,6 +134,9 @@
 #endif
 #if (RTE_SERVICE_NET_ETHERNET)
 #include "_wd_net_eth.h"
+#endif
+#if (RTE_SERVICE_NET_SERIAL)
+#include "_wd_net_serial.h"
 #endif
 #if (RTE_SERVICE_FIRMWARE)
 #include "_wd_fw.h"

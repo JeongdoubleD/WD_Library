@@ -107,7 +107,7 @@ typedef struct wd_driver_spi_soft_info_s {
     wd_softspi_xfer_t volatile Xfer;
     uint32_t Baudrate;
     uint32_t Control;
-    uint32_t Mode;
+    uint32_t Mode; /* mode used by the transfers (initial = resource Mode, changed by wd_softspi_control) */
     uint8_t Def_Val;
 } wd_softspi_info_t;
 
@@ -123,8 +123,8 @@ typedef const struct wd_driver_spi_soft_resources_s {
     char *Name;
     wd_softspi_info_t *Info;
     wd_softspi_io_t IO;
-    uint32_t Baudrate;
-    uint32_t Mode;
+    uint32_t Baudrate; /* initial clock rate (wd_softspi_control can change it) */
+    uint32_t Mode;     /* initial SPI mode (wd_softspi_control can change it) */
 } wd_softspi_resources_t;
 
 // 소프트 SPI는 단일 구현체만 존재하고 다른 구현으로 교체될 일이 없으므로

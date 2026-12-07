@@ -1,12 +1,12 @@
 # STM32H743XI_Ref
 
-WD Library 개발·검증에 사용한 기준 보드 설정. `WD_Library/_WD_Config_Template/` 의 예시 값과 같다.
+WD Library 개발·검증에 사용한 기준 보드 설정 (H7 검증 도구의 기본 설정). 템플릿 `WD_Library/_WD_Config_Template/` 은 3.0.0 부터 계열 중립 최소 설정이다.
 
 | 항목 | 값 |
 |---|---|
 | MCU | STM32H743XI (Cortex-M7, 2 MB Flash) |
 | 툴체인 | STM32CubeIDE 1.18.x / GNU Tools for STM32 14.3, FreeRTOS + CMSIS-RTOS2, CMSIS-DSP |
-| 외부 장치 | AD4134 ADC, AD9837 DDS x2, AD5235 DigiPOT, MX66L2G45G NOR (QSPI), IS42S32800G SDRAM (FMC), W6100 Ethernet (SPI6), FDCAN, NTC |
+| 외부 장치 | AD4134 ADC (= AD7134), AD9837 DDS x2, AD5235 DigiPOT, MX66L2G45G NOR (QSPI), IS42S32800G SDRAM (FMC), W6100 Ethernet (SPI6), FDCAN, NTC |
 | 검증 | 빌드 : `--strict --werror` 경고 0, 설정 조합·모듈 단독 검사 통과 |
 
 ## CubeMX 에서 만들어야 하는 핸들
@@ -15,7 +15,7 @@ WD Library 개발·검증에 사용한 기준 보드 설정. `WD_Library/_WD_Con
 |---|---|
 | `hrtc`, `htim7` | core (RTC, us 타이머) |
 | `huart1`, `huart5`, `huart8` | UART 콘솔 / Protocol_Factory (`huart8`) |
-| `hspi1`, `hspi2`, `hspi3`, `hspi5` | AD4134 |
+| `hspi1`, `hspi2`, `hspi3` | AD4134 데이터 수집 CH0~2 (SCK PG11 / PD3 / PC10, `RTE_COMPONENT_ADC_AD4134_CHn_xxx`) |
 | `hspi6` | W6100 Ethernet |
 | `hqspi` | NOR Flash |
 | `hsdram1` | SDRAM |

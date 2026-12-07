@@ -124,19 +124,12 @@ void wd_can_test_set_echo_mode(uint8_t enable);
  */
 int32_t wd_can_send_composite(uint32_t base_id, const uint8_t *packet, uint16_t packet_len);
 
-/* ----------------------------------------------------------------------------- 2.2.x names (deprecated) */
-#define wd_fdcan_signal_event_t     wd_can_signal_event_t
-#define wd_fdcan_capabilities_t     wd_can_capabilities_t
-#define wd_fdcan_info_t             wd_can_info_t
-#define wd_fdcan_module_t           wd_can_module_t
-#define wd_fdcan_module             wd_can_module
-#define wd_fdcan_data               wd_can_data
-#define wd_fdcan_echo_mode          wd_can_echo_mode
-#define wd_fdcan_g_can_data         wd_can_g_can_data
-#define wd_fdcan_dlc                wd_can_dlc
-#define wd_fdcan_len                wd_can_len
-#define wd_fdcan_test_set_echo_mode wd_can_test_set_echo_mode
-#define wd_fdcan_send_composite     wd_can_send_composite
+#if (WD_CAN_CONTROLLER_BXCAN)
+/** @brief bxCAN receive : call from the project's HAL_CAN_RxFifo0MsgPendingCallback (Template _hal_callbacks.c).
+ *         Drains Rx FIFO0 into the software queue. Other CAN instances are ignored. */
+void wd_can_rx_fifo0_handler(CAN_HandleTypeDef *hcan);
+#endif
+
 
 #endif /* RTE_COMPONENT_CAN */
 

@@ -9,7 +9,8 @@
  */
 
 /* umbrella header first (before the guard) : any include order expands in the umbrella order */
-#include "wd.h"
+#include "wd_core.h"
+#include "_wd_blockdev.h"
 
 #ifndef WD_SERVICE_WD_MMU_H
 #define WD_SERVICE_WD_MMU_H

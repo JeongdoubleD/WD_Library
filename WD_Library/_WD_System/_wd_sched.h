@@ -15,7 +15,8 @@
 extern "C" {
 #endif
 
-#include "wd.h"
+#include "wd_core.h"
+#include "_wd_reg.h"
 
 #if 1
 

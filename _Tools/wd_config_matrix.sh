@@ -21,38 +21,33 @@ set -u
 # name | switches (NAME=value, space separated). Switch must exist in wd_config.h (checked).
 VARIANTS='
 default             |
-no_print_serial     | RTE_PLATFORM_PRINT_SERIAL=0
+no_uart             | RTE_PLATFORM_UART=0
 no_telnet           | RTE_PLATFORM_PRINT_TELNET=0
 no_fft              | RTE_PLATFORM_FFT=0
 no_rtc              | RTE_PLATFORM_TIME_RTC=0
 no_adc              | RTE_COMPONENT_ADC=0 RTE_COMPONENT_DDS=0
 adc_internal_only   | RTE_COMPONENT_ADC_AD4134=0 RTE_COMPONENT_DDS=0
-# legacy board (ADS127 / DDS without AD4134) : needs the previous board CubeMX project (htim1, TIM5, pins)
-# that is not available - expected to fail against the reference project (COMPLIANCE.md known defects)
-!dds_without_ad4134 | RTE_COMPONENT_ADC_AD4134=0
-no_dds              | RTE_COMPONENT_DDS=0 RTE_COMPONENT_ADC_AD4134=0
-dds_main_only       | RTE_COMPONENT_DDS_AD9837_SUB=0
+dds_without_adc     | RTE_COMPONENT_ADC_AD4134=0
+no_dds              | RTE_COMPONENT_DDS=0
 no_digipot          | RTE_COMPONENT_DIGIPOT=0
 no_thermometer      | RTE_COMPONENT_THERMOMETER=0
-no_vio              | RTE_COMPONENT_VIO=0
 no_internal_flash   | RTE_COMPONENT_FLASH_INTERNAL=0 RTE_COMPONENT_I_FLASH=0 RTE_SERVICE_FIRMWARE=0
 nand_instead_of_nor | RTE_COMPONENT_NVM_NOR_FLASH=0 RTE_COMPONENT_NVM_NAND_FLASH=1
 no_external_nvm     | RTE_COMPONENT_NVM_NOR_FLASH=0
+nor_xt25f16b        | RTE_COMPONENT_NVM_NOR_FLASH_CHIP=WD_NOR_CHIP_XT25F16B
 no_sdram            | RTE_COMPONENT_SDRAM=0
 no_can              | RTE_COMPONENT_CAN=0 RTE_SERVICE_NET_CAN=0
 no_network          | RTE_COMPONENT_NETWORK=0 RTE_SERVICE_NET_ETHERNET=0 RTE_PLATFORM_PRINT_TELNET=0
 no_net_services     | RTE_SERVICE_NET_CAN=0 RTE_SERVICE_NET_ETHERNET=0 RTE_COMPONENT_PROTOCOL_FACTORY=0
 no_firmware         | RTE_SERVICE_FIRMWARE=0
 no_mmu              | RTE_SERVICE_MMU=0 RTE_SERVICE_FIRMWARE=0
-minimal             | RTE_PLATFORM_PRINT_SERIAL=0 RTE_PLATFORM_PRINT_TELNET=0 RTE_PLATFORM_FFT=0 RTE_COMPONENT_ADC=0 RTE_COMPONENT_DDS=0 RTE_COMPONENT_DIGIPOT=0 RTE_COMPONENT_THERMOMETER=0 RTE_COMPONENT_VIO=0 RTE_COMPONENT_NVM_NOR_FLASH=0 RTE_COMPONENT_SDRAM=0 RTE_COMPONENT_CAN=0 RTE_COMPONENT_NETWORK=0 RTE_SERVICE_NET_CAN=0 RTE_SERVICE_NET_ETHERNET=0 RTE_SERVICE_MMU=0 RTE_SERVICE_FIRMWARE=0
+minimal             | RTE_PLATFORM_UART=0 RTE_PLATFORM_PRINT_TELNET=0 RTE_PLATFORM_FFT=0 RTE_COMPONENT_ADC=0 RTE_COMPONENT_DDS=0 RTE_COMPONENT_DIGIPOT=0 RTE_COMPONENT_THERMOMETER=0 RTE_COMPONENT_NVM_NOR_FLASH=0 RTE_COMPONENT_SDRAM=0 RTE_COMPONENT_CAN=0 RTE_COMPONENT_NETWORK=0 RTE_SERVICE_NET_CAN=0 RTE_SERVICE_NET_ETHERNET=0 RTE_SERVICE_MMU=0 RTE_SERVICE_FIRMWARE=0
 ds18b20             | RTE_COMPONENT_THERMOMETER_DS18B20=1 RTE_COMPONENT_THERMOMETER_NTC=0
 mcp23017            | RTE_COMPONENT_IO_EXPANDER=1 RTE_COMPONENT_IO_EXPANDER_MCP23017=1
-!ads127             | RTE_COMPONENT_ADC_ADS127=1 RTE_COMPONENT_ADC_AD4134=0
-!cfg_check_ad4134   | RTE_COMPONENT_DDS=0
 '
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REF=""; CFG="$ROOT/WD_Library/_WD_Config_Template"; OUT="$ROOT/_build_check/matrix"; JOBS=8; ONLY=""; STRICT=0; WERROR=0; HEADERS=0; TEMPLATE=1
+REF=""; CFG=""; OUT="$ROOT/_build_check/matrix"; JOBS=8; ONLY=""; STRICT=0; WERROR=0; HEADERS=0; TEMPLATE=1
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -78,6 +73,7 @@ GCC="arm-none-eabi-gcc"; [ -n "$BIN" ] && GCC="$BIN/arm-none-eabi-gcc"
 export GCC
 
 . "$ROOT/_Tools/wd_family.sh"
+[ -n "$CFG" ] || CFG="$ROOT/Boards/$WD_BOARD" # default : board configuration of the family (3.0.0)
 FLAGS="$WD_CPU -std=gnu11 -O0 -ffunction-sections -fdata-sections $WD_DEFS"
 WARN="-Wall"
 [ $STRICT -eq 1 ] && WARN="$WARN -Wextra -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes"

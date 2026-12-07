@@ -19,6 +19,7 @@ STM32 (Cortex-M) 용 재사용 드라이버·플랫폼 라이브러리. 지원 �
 ```
 WD_Library/                        (저장소)
 ├─ WD_Library/                     ★ 라이브러리 본체 : 프로젝트에 통째로 복사(또는 git subtree). 프로젝트에서 직접 수정하지 않음
+│  ├─ README.md                   라이브러리 원칙, 라이브러리 / 프로젝트 경계 (프로젝트에서도 보임)
 │  ├─ _WD_Core/                    필수 코어 : wd_core.h, wd_def.h, wd_version.h, wd_mcu.h(MCU 계열), 콘솔·로그(_wd_print), 시간(_wd_time),
 │  │                               GPIO, 버퍼(_wd_ringbuf, _wd_cbuf), RTOS 포트(_wd_os), 공통 인터페이스(_wd_if), 유틸(_wd_toolkit)
 │  ├─ _WD_Include/                 wd.h (우산 헤더 = 코어 + 켜진 모듈), wd_config_check.h (RTE 조합 검사)
@@ -26,11 +27,11 @@ WD_Library/                        (저장소)
 │  ├─ _WD_System/                  레지스터 모델, Environment(1KB 영구 설정), Scheduler, Task Monitor, Fault Log
 │  ├─ _WD_Platform/                UART 콘솔 백엔드, 시리얼 출력, FFT
 │  ├─ _WD_Drivers/                 Soft SPI, Soft I2C, GPIO, Block Device
-│  ├─ _WD_Component/               ADC(AD4134, ADS127L), DDS(AD9837), DigiPOT(AD5235), IO Expander(MCP23017),
+│  ├─ _WD_Component/               ADC(AD4134 = AD7134), DDS(AD9837), DigiPOT(AD5235), IO Expander(MCP23017),
 │  │                               NOR(MX66L2G45G) / NAND(W25N04), SDRAM(IS42S32800G), 내부 Flash,
 │  │                               온도(DS18B20 / NTC), CAN(FDCAN / bxCAN), Ethernet(W6100 + Telnet 콘솔), Virtual IO
 │  ├─ _WD_Service/                 MMU(메모리 추상화), Device_Management(펌웨어 OTA/롤백), Protocol_Factory(펌웨어 다운로드),
-│  │                               Net_Ethernet / Net_CAN (사용자 프로토콜 연결)
+│  │                               Net_Ethernet / Net_CAN / Net_Serial (사용자 프로토콜 연결)
 │  └─ _WD_Third_Party/WIZnet_W6100 WIZnet io6Library 원본 + Port/ (README_WD.md)
 ├─ Boards/                         보드별 설정 3종 (Boards/README.md : 보드 목록, 새 보드 추가 방법)
 │  ├─ STM32H743XI_Ref/             기준 보드 (H7)
@@ -81,6 +82,9 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 
 ## 3. 레이어 규칙과 애플리케이션 연결
 
+**라이브러리 원칙과 경계** : [WD_Library/README.md](WD_Library/README.md) (subtree 로 각 프로젝트에도 들어감).
+요약 : 라이브러리는 프로젝트를 모른다 / 다른 보드에서도 같은 의미인 코드만 라이브러리에 (부품 드라이버는 라이브러리, 측정 방식·보드 배선·제품 코드는 프로젝트 `Core/_Application`) / 지원은 검증한 것만.
+
 ### 레이어 규칙
 
 ```
@@ -94,7 +98,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 
 - **코어(`_WD_Core`)는 코어 밖을 참조하지 않는다.** 코어만 단독 컴파일 가능 (외부 의존 : HAL 핸들 `hrtc`(`RTE_PLATFORM_TIME_RTC 0` 이면 불필요), `htim7` + HAL/RTOS/libc)
 - 콘솔 출력·입력은 코어에 **등록**한다 : `wd_print_register_output()`, `wd_print_register_input()`
-  (UART : `wd_print_hal_init_app_uart()` 이 UART1 등록, Telnet : `wd_eth_telnet_initialize()` 가 등록). 등록 전 출력은 버려진다.
+  (UART : `wd_uart_console_open()` 이 `RTE_PLATFORM_CONSOLE_UART_HANDLE` 등록, Telnet : `wd_eth_telnet_initialize()` 가 등록). 등록 전 출력은 버려진다.
 - 라이브러리 소스는 `#include "wd.h"` 하나만 사용한다. (`wd.h`가 RTE_xxx 설정에 따라 필요한 헤더를 순서대로 포함)
 - 라이브러리는 **애플리케이션을 직접 참조하지 않는다.** 애플리케이션 연결은 아래 weak hook / 등록 API 로만 한다.
 - 프로젝트별 값(핀, HAL 핸들, IP, 메모리 레이아웃, 버전)은 `wd_config.h / wd_board.h / wd_memory_map.h` 에만 둔다.
@@ -109,8 +113,8 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | `_wd_eth.h` | `wd_eth_set_packet_dump(app, debug)` | TCP 패킷 덤프 on/off (`_WD_System` 이 ENV 값으로 적용) |
 | `_wd_print.h` (core) | `wd_print_register_output(putc)`, `wd_print_register_input(getc)` | 콘솔 출력·입력 장치 등록 (UART, Telnet, RTT 등) |
 | Template `_Thread.c` | `App_Initialize()`, `App_Process(timer)` (weak) | App 스레드 초기화/주기 처리 |
-| `_wd_net.h` | `wd_net_register_user_protocol(&proto)` | Ethernet/CAN 공통 사용자 프로토콜 파서/초기화 등록 (`WD_PROTOCOL_TYPE_USER`) |
-| `_wd_vio.h` | `wd_vio_output_hook(io, arg)` (weak) | `wd_drv_vio.Set()` 로 출력이 바뀐 뒤 호출 (SHDN / MUX 등 제품 상태 갱신) |
+| Template `_main.c` / `_Thread.c` | `App_Board_Initialize()`, `App_Status_Led(rgb)` (weak) | 부품 초기화 중 보드·제품 IO 초기화, 상태 LED (`WD_COLOR_RGB_xxx`) |
+| `_wd_net.h` | `wd_net_register_user_protocol(&proto)` | Ethernet / CAN / Serial 공통 사용자 프로토콜 파서/초기화 등록 (`WD_PROTOCOL_TYPE_USER`) |
 | `_wd_eth.h` | `wd_eth_user_net_info(net_info, &port_app, &port_dbg)` (weak) | IP/MAC/포트를 NVM 등에서 공급 (미구현 시 `RTE_NETWORK_xxx` 기본값) |
 | `_wd_mmu.h` | `wd_mmu_attach(object, &bd_instance)` | MMU 메모리 객체(ROM / NVM_FLASH / NVM_SERIAL_EEPROM) ↔ 블록 디바이스 연결. 블록 디바이스 Initialize 직후 호출 (Template `_main.c`). 연결하지 않은 범위는 MMU 오류 |
 | `_wd_mmu.h` | `wd_mmu_user_write_map(dst, &src, &num, job, &arg)` (weak) | RAM 상의 앱 데이터 → NVM 저장 위치 매핑 (`wd_mmu_write`) |
@@ -131,26 +135,26 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | softi2c | `_WD_Drivers/_Driver_Soft_I2C` | - | - | GPIO 비트뱅 I2C |
 | gpiofunc | `_WD_Drivers/_Driver_Gpio` | - | - | |
 | blockdev | `_WD_Drivers/_Driver_BlockDevice` | - | - | 블록 디바이스 공통 |
-| adc | `_WD_Component/_Component_ADC` | softspi | `hspi1 hspi2 hspi3 hspi5` (AD4134), `hspi1 hspi2 htim5` (ADS127L), `WD_BOARD_ERROR_HANDLER()` | AD4134, ADS127L (ADS127L + MCLK=AD9837 옵션이면 dds 필요) |
-| dds | `_WD_Component/_Component_DDS` | softspi | `htim1` (MCLK PWM), `WD_BOARD_ERROR_HANDLER()` | AD9837 |
+| adc | `_WD_Component/_Component_ADC` | softspi | `RTE_COMPONENT_ADC_AD4134_CHn_HANDLE` (채널마다 SPI 슬레이브 + RX DMA), `WD_BOARD_ERROR_HANDLER()` | AD4134 칩 드라이버 + 데이터 수집 (측정 방식은 프로젝트) |
+| dds | `_WD_Component/_Component_DDS` | softspi | - (칩마다 CS 핀 `WD_AD9837_DEFINE`) | AD9837 칩 드라이버 (MCLK 공급·파형 운용은 프로젝트) |
 | digipot | `_WD_Component/_Component_DigiPOT` | softspi | - | AD5235 |
-| ioexp | `_WD_Component/_Component_IO_Expander` | softi2c | - | MCP23017 (보드 미검증) |
+| ioexp | `_WD_Component/_Component_IO_Expander` | softi2c | - (`RTE_PORT_SW_I2C_SCL / SDA`, 전원 투입 값 `RTE_COMPONENT_IO_EXPANDER_MCP23017_xxx`) | MCP23017 칩 핀 A0 ~ B7 (보드 미검증) |
 | iflash | `_WD_Component/_Component_Flash_IN` | blockdev | - | 내부 Flash (H7 섹터 / L4 페이지, 계열 포트) |
-| nvm | `_WD_Component/_Component_NVM_NOR` | blockdev | `hqspi` | MX66L2G45G NOR / W25N04 NAND |
+| nvm | `_WD_Component/_Component_NVM_NOR` | blockdev | `hqspi` | QSPI NOR (칩 표 : MX66L2G45G, XT25F16B - `RTE_COMPONENT_NVM_NOR_FLASH_CHIP`) / W25N04 NAND |
 | sdram | `_WD_Component/_Component_SDRAM` | - | `hsdram1` | IS42S32800G |
 | thermo | `_WD_Component/_Component_Thermometer` | - | `hadc1` (NTC), `huart4` (DS18B20) | NTC / DS18B20 (DS18B20 보드 미검증) |
 | can | `_WD_Component/_Component_CAN` | - | `hfdcan1` (H7) / `hcan1` (L4, bxCAN) | 조합 패킷 18018000h+n, 프레임 64 B (FDCAN) / 8 B (bxCAN) |
 | eth | `_WD_Component/_Component_Ethernet` | w6100 | `hspi6` | W6100 + Telnet 콘솔 |
-| vio | `_WD_Component/_Component_Virtual_IO` | - | - | 보드 IO (RTE_PORT_xxx) |
 | w6100 | `_WD_Third_Party/WIZnet_W6100` | - | - | WIZnet io6Library 원본 + 포트 파일 (`README_WD.md`) |
 
 프레임워크 패키지 (단독 사용 대상 아님, `_WD_Core` + `_WD_System` + 사용하는 Service 일괄) :
-`_WD_Platform`(UART 콘솔 `huart1 huart5 huart8`), `_WD_Service/_MMU`, `_Device_Management`(Firmware), `_Net_CAN`, `_Net_Ethernet`,
-`_Protocol_Factory`(`huart8`), `_WD_System`.
+`_WD_Platform`(UART 채널·콘솔 : `RTE_PLATFORM_CONSOLE_UART_HANDLE`), `_WD_Service/_MMU`, `_Device_Management`(Firmware), `_Net_CAN`, `_Net_Ethernet`, `_Net_Serial`(`RTE_SERVICE_NET_SERIAL_UART_HANDLE`),
+`_Protocol_Factory`(`RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE`), `_WD_System`.
 
 > 표의 핸들은 CubeMX 기본 이름이며 모듈 코드는 핸들 매크로(`RTE_<레이어>_<모듈>_<역할>_HANDLE`)만 사용한다.
 > 핸들 이름이 다른 보드는 `wd_board.h` 에서 매크로를 재정의한다 (목록 : 템플릿 `wd_board.h` 의 "Component / service HAL handles").
-> 같은 주변장치를 두 모듈이 쓰는 기본 조합 : `huart8` (Print_hal UART8 + Protocol_Factory), `hspi1/hspi2` (AD4134 / ADS127L 중 하나만 사용).
+> Protocol_Factory 는 같은 UART 의 `wd_uart` 채널을 다운로드 동안 멈춘다.
+> HAL 전역 콜백(`HAL_xxx_Callback`)은 프로젝트가 소유하고 라이브러리 처리 함수를 부른다 : `Template/Core/_System/_hal_callbacks.c`.
 
 ## 5. 빌드 환경
 
@@ -159,7 +163,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | 계열 | CPU 옵션 | 필수 define | 상태 |
 |---|---|---|---|
 | H7 | `-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32H743xx ARM_MATH_CM4` | 기준 보드, 보드 시험 |
-| L4 | `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32L496xx ARM_MATH_CM4` | 빌드 검증 (보드 시험 전, `_Doc/COMPLIANCE.md` 6장) |
+| L4 | `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32L496xx ARM_MATH_CM4` | 빌드 검증, L4 제품 보드 시험 (3.3.0, `_Doc/COMPLIANCE.md` 6장) |
 
 - CMSIS-DSP (`arm_math.h`, `libarm_cortexM4lf_math.a`), FreeRTOS + CMSIS-RTOS2
 - 같은 계열의 다른 MCU 는 MCU define, CubeMX 헤더, `wd_board.h` 의 메모리 범위·핀맵을 맞춘다
@@ -173,7 +177,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | `_Tools/wd_module_check.sh -r <CubeMX 프로젝트>` | 4장 모듈별 단독 컴파일 + 숨은 의존 (nm) |
 | `_Tools/wd_config_matrix.sh -r <CubeMX 프로젝트> -j 8 --strict --werror --headers` | RTE 스위치 조합별 빌드 + 헤더 단독 컴파일 (`!` 변형은 실패가 정상) |
 
-잘못된 RTE 조합(예 : AD4134 → DDS 필요, Firmware → MMU + 내부 Flash 필요)은 `wd_config_check.h` 가 `#error` 로 알린다.
+잘못된 RTE 조합(예 : Firmware → MMU + 내부 Flash 필요)은 `wd_config_check.h` 가 `#error` 로 알린다.
 
 ## 6. 문서
 

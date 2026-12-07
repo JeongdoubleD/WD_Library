@@ -73,8 +73,9 @@ static int32_t rx_queue_pop(uint32_t *id, uint8_t *data, uint8_t *dlc) {
     return 1;
 }
 
-/* Rx FIFO0 interrupt : drain the FIFO into the queue (the pending condition clears with it) */
-void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan) {
+/* Rx FIFO0 interrupt : drain the FIFO into the queue (the pending condition clears with it).
+ * Called from the project's HAL_CAN_RxFifo0MsgPendingCallback (3.0.0 : the project owns HAL callbacks) */
+void wd_can_rx_fifo0_handler(CAN_HandleTypeDef *hcan) {
     CAN_RxHeaderTypeDef header;
     uint8_t data[8] = {0};
 

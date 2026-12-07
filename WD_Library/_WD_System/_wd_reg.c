@@ -8,8 +8,25 @@
 #include "wd.h"
 
 /* ------------------------------------------------------------------------(Global variable) */
-__USED uint32_t wd_reg_region[32] WD_LOCATION(0x24001000); /* WD_REGISTER_REGION_ADDRESS */
-uint32_t wd_reg_alias[32][32] WD_LOCATION(0x24002000);     /* WD_REGISTER_ALIAS_ADDRESS  */
+/* placement : normal RAM by default (the library uses the pointers below, no fixed address needed).
+ * Fixed addresses (only if a tool reads them by address) : name the sections in wd_board.h AND place them in the
+ * linker script (GCC). The section name must not match "*(.bss*)" / "*(.data*)" (e.g. not ".bss.ARM.__at_xxx", a Keil
+ * convention GCC ignores) and the output section needs its own RAM range, not overlapping .data / .bss :
+ *     wd_board.h : #define RTE_SYSTEM_REGISTER_REGION_SECTION ".wd_reg_region"
+ *                  #define RTE_SYSTEM_REGISTER_ALIAS_SECTION  ".wd_reg_alias"
+ *     .ld        : MEMORY { RAM_REG (rw) : ORIGIN = <address>, LENGTH = 8K  ... (RAM_D1 shortened by the same range) }
+ *                  .wd_reg (NOLOAD) : { KEEP(*(.wd_reg_region)) . = ALIGN(4); KEEP(*(.wd_reg_alias)) } >RAM_REG
+ * NOLOAD sections are not cleared by the start-up code (.bss only) : contents at power-on are undefined. */
+#if defined(RTE_SYSTEM_REGISTER_REGION_SECTION)
+__USED uint32_t wd_reg_region[32] __attribute__((section(RTE_SYSTEM_REGISTER_REGION_SECTION)));
+#else
+__USED uint32_t wd_reg_region[32];
+#endif
+#if defined(RTE_SYSTEM_REGISTER_ALIAS_SECTION)
+uint32_t wd_reg_alias[32][32] __attribute__((section(RTE_SYSTEM_REGISTER_ALIAS_SECTION)));
+#else
+uint32_t wd_reg_alias[32][32];
+#endif
 
 /* register size guard : each register block must fit in one alias row (32 x uint32_t) */
 _Static_assert(sizeof(wd_reg_system_t) <= sizeof(wd_reg_alias[0]),
@@ -71,6 +88,7 @@ void wd_core_status_hook(wd_status_source_t source, wd_status_t status) {
     default:
         break;
     }
+    wd_core_status_user_hook(source, status);
 }
 
 /* shared scratch buffer = wd_global.Shared union (shared with the MMU multi read buffers) */

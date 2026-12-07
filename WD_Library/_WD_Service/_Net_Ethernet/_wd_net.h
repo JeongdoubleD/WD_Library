@@ -9,7 +9,10 @@
  */
 
 /* umbrella header first (before the guard) : any include order expands in the umbrella order */
-#include "wd.h"
+#include "wd_core.h"
+#if (RTE_COMPONENT_PROTOCOL_FACTORY)
+#include "_wd_factory.h"
+#endif
 
 #ifndef WD_SERVICE_WD_NET_H
 #define WD_SERVICE_WD_NET_H

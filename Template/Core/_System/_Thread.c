@@ -275,6 +275,9 @@ __NO_RETURN void Thread_CAN(void *arg) // ★   Bookmark #007 Thread_CAN
 #if (RTE_SERVICE_NET_CAN)
     wd_net_can_open();
 #endif
+#if (RTE_SERVICE_NET_SERIAL) /* serial network port (3.0.0) : polled in this thread with CAN */
+    (void)wd_net_serial_open();
+#endif
 
     osEventFlagsSet(gAppStartFlags, APPFLAG_CAN_READY); // CAN 스레드 생성 완료 플래그[PATCH]
 
@@ -289,6 +292,9 @@ __NO_RETURN void Thread_CAN(void *arg) // ★   Bookmark #007 Thread_CAN
 #if (RTE_SERVICE_NET_CAN)
         /* 여기서 CAN Polling – Ethernet과 동일 구조 */
         wd_can_data.Process(&wd_net_can_net_port_can, (uint32_t)Thread_CAN_Timer);
+#endif
+#if (RTE_SERVICE_NET_SERIAL)
+        wd_net_serial_process();
 #endif
 
         Thread_CAN_Scheduler_Post(Thread_CAN_Timer);
@@ -305,6 +311,11 @@ __NO_RETURN void Thread_CAN(void *arg) // ★   Bookmark #007 Thread_CAN
 #if 1 /// App Thread ********************************************************{
 /* Application hooks : implement in the application layer (weak defaults do nothing) */
 __WEAK void App_Initialize(void) {
+}
+
+/* status LED (WD_COLOR_RGB_xxx) : define it in the project (weak, default : nothing) */
+__WEAK void App_Status_Led(uint32_t rgb) {
+    UNUSED(rgb);
 }
 
 __WEAK void App_Process(wd_reg_timer_t *timer) {
@@ -340,13 +351,9 @@ __NO_RETURN void Thread_App(void *arg) // ★   Bookmark #009 Thread_App
     osEventFlagsWait(gAppStartFlags, APPFLAG_CONSOLE_READY, osFlagsWaitAll | osFlagsNoClear,
                      osWaitForever);
 
-#if (RTE_COMPONENT_VIO)
-    wd_drv_vio.Set(WD_VIO_LED_RGB, WD_COLOR_RGB_CYAN);
-#endif
+    App_Status_Led(WD_COLOR_RGB_CYAN);
     App_Initialize(); // application initialize (weak hook)
-#if (RTE_COMPONENT_VIO)
-    wd_drv_vio.Set(WD_VIO_LED_RGB, WD_COLOR_RGB_BLUE);
-#endif
+    App_Status_Led(WD_COLOR_RGB_BLUE);
 
     wd_reg_system->EVT_Application_Ready = true;
 
@@ -482,7 +489,6 @@ static void API_Main_Scheduler(void) {
     }
 
     if (wd_reg_timer->Tick_100ms) {
-        //    wd_drv_vio.Set(WD_VIO_LED_RGB, (wd_drv_vio.Get(WD_VIO_LED_RGB) % WD_COLOR_RGB_MASK) + 1);
         //TODO
     }
 
@@ -490,17 +496,15 @@ static void API_Main_Scheduler(void) {
         if ((wd_reg_status->Status_ADC == WD_STATUS_ERROR) ||
             (wd_reg_status->Status_NVM_NOR_Flash == WD_STATUS_ERROR)) {
             //LED 추가
-#if (RTE_COMPONENT_VIO)
-            wd_drv_vio.Set(WD_VIO_LED_RGB, ((wd_drv_vio.Get(WD_VIO_LED_RGB) == WD_COLOR_RGB_RED)
-                                                ? WD_COLOR_RGB_WHITE
-                                                : WD_COLOR_RGB_RED));
-#endif
+            static uint32_t s_error_led = WD_COLOR_RGB_RED;
+
+            s_error_led = (s_error_led == WD_COLOR_RGB_RED) ? WD_COLOR_RGB_WHITE : WD_COLOR_RGB_RED;
+            App_Status_Led(s_error_led);
             //TODO
         }
     }
 
     if (wd_reg_timer->Tick_500ms) {
-        //    wd_drv_vio.Set(WD_VIO_LED_RGB, (wd_drv_vio.Get(WD_VIO_LED_RGB) % WD_COLOR_RGB_MASK) + 1);
     }
 
     if (wd_reg_timer->Tick_1000ms) // 1초에 한번씩

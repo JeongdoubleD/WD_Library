@@ -63,7 +63,9 @@ const osMutexAttr_t wd_os_mutex_global_attr =
 //void Interrupt_Initialization (void);
 //void Application_Initialization (void);
 
+#if (WD_MCU_HAS_DCACHE)
 static void MPU_Config(void);
+#endif
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -99,9 +101,11 @@ int _write(int file, char *ptr, int len) {
   */
 int main(void) /// ************************************ ■ main {
 {
-    SCB->VTOR = 0x08040800UL;
+#if defined(WD_BOARD_VECTOR_TABLE) /* application behind a bootloader : vector table address (wd_board.h) */
+    SCB->VTOR = WD_BOARD_VECTOR_TABLE;
     __DSB();
     __ISB();
+#endif
 
     wd_core_system_mode = WD_SYSTEM_MODE_BOOT;
 
@@ -162,6 +166,10 @@ int main(void) /// ************************************ ■ main {
 } /// *************************************************************************   main }
 
 
+/* board / product IO at component initialization (2.x : VIO) : define it in the project (weak, default : nothing) */
+__WEAK void App_Board_Initialize(void) {
+}
+
 void Component_Initialization(
     void) /// ************************************ ■ Component_Initialization {
 {
@@ -182,16 +190,21 @@ void Component_Initialization(
     }
 #endif
 #if ( \
-    RTE_COMPONENT_VIO) /// *************************************** ★ System Initialization #012 wd_drv_vio {
+    RTE_COMPONENT_IO_EXPANDER) /// *************************************** ★ System Initialization #016 DRV_IO_Expander_MCP23017T {
     {
-        wd_drv_vio.Initialize(NULL);
-        WD_CHECK(wd_drv_vio.PowerControl(WD_POWER_FULL));
+#if (RTE_COMPONENT_IO_EXPANDER_MCP23017)
+        WD_CHECK(wd_drv_io_expander_mcp23017.Initialize(NULL));
+        WD_CHECK(wd_drv_io_expander_mcp23017.PowerControl(WD_POWER_FULL));
+
+#endif
 
 #ifndef NDEBUG
         WD_PRINT_DEBUG(WD_MSG_DELIMETER, WD_TERM_NULL);
 #endif
     }
-#endif /// *******************************************************************   System Initialization #012 wd_drv_vio }
+#endif /// *******************************************************************   System Initialization #016 DRV_IO_Expander_MCP23017T }
+
+    App_Board_Initialize(); /// ★ System Initialization #012 board / product IO (weak hook, 2.x : VIO)
 
 #if ( \
     RTE_COMPONENT_SDRAM) /// *************************************** ★ System Initialization #013 DRV_MEMORYs {
@@ -204,7 +217,7 @@ void Component_Initialization(
 
 #if (RTE_COMPONENT_NVM_NOR_FLASH)
     {
-#if (RTE_COMPONENT_BLOCK_DEVICE_NOR_FLASH_MX66L2G45G)
+#if (RTE_COMPONENT_NVM_NOR_FLASH)
         WD_CHECK(wd_drv_block_device->Initialize(&wd_drv_block_device_nor_flash, NULL));
 #if (RTE_SERVICE_MMU)
         WD_CHECK(wd_mmu_attach(WD_MMU_OBJECT_NVM_FLASH,
@@ -228,45 +241,13 @@ void Component_Initialization(
 #ifndef NDEBUG
     WD_PRINT_DEBUG(WD_MSG_DELIMETER, WD_TERM_NULL);
 #endif
-#if ( \
-    RTE_COMPONENT_DDS) /// *************************************** ★ System Initialization #013 DRV_DDS {
-    {
-#if RTE_COMPONENT_ADC_AD4134
-        WD_CHECK(wd_drv_dds_ad9837.Initialize(NULL));
-        WD_CHECK(wd_drv_dds_ad9837.PowerControl(WD_POWER_FULL));
-#else
-#if (RTE_COMPONENT_DDS_AD9837_MAIN)
-        WD_CHECK(DRV_DDS_AD9837_MAIN.Initialize(NULL));
-        WD_CHECK(DRV_DDS_AD9837_MAIN.PowerControl(WD_POWER_FULL));
-#endif
-#if (RTE_COMPONENT_DDS_AD9837_SUB)
-        WD_CHECK(DRV_DDS_AD9837_SUB.Initialize(NULL));
-        WD_CHECK(DRV_DDS_AD9837_SUB.PowerControl(WD_POWER_FULL));
-#endif
-#endif
-
-#if (RTE_COMPONENT_DDS_STM32H743XI)
-        WD_CHECK(DRV_DDS_STM32H743XI.Initialize(NULL));
-        WD_CHECK(DRV_DDS_STM32H743XI.PowerControl(WD_POWER_FULL));
-#endif
-
-#ifndef NDEBUG
-        WD_PRINT_DEBUG(WD_MSG_DELIMETER, WD_TERM_NULL);
-#endif
-    }
-#endif /// *******************************************************************   System Initialization #013 DRV_DDS }
+/* DDS : the AD9837 chips are operated by the application (MCLK source, waveform) - initialize them there */
 
 #if ( \
     RTE_COMPONENT_ADC) /// *************************************** ★ System Initialization #014 DRV_ADC {
     {
-#if (RTE_COMPONENT_ADC_ADS127)
-        WD_CHECK(wd_drv_adc_ac.Initialize(NULL));
-        WD_CHECK(wd_drv_adc_ac.PowerControl(WD_POWER_FULL));
-#endif
-
 #if (RTE_COMPONENT_ADC_AD4134)
-        WD_CHECK(wd_drv_adc_ac.Initialize(NULL));
-        WD_CHECK(wd_drv_adc_ac.PowerControl(WD_POWER_FULL));
+        WD_CHECK(wd_ad4134_initialize()); /* chip + data SPIs; measurement (sampling, analysis) = application */
 #endif
 
 #if (RTE_COMPONENT_ADC_ADS1252U)
@@ -280,24 +261,6 @@ void Component_Initialization(
     }
 #endif /// *******************************************************************   System Initialization #014 DRV_ADC }
 
-#if ( \
-    RTE_COMPONENT_IO_EXPANDER) /// *************************************** ★ System Initialization #016 DRV_IO_Expander_MCP23017T {
-    {
-#if (RTE_COMPONENT_IO_EXPANDER_MCP23017)
-        WD_CHECK(wd_drv_io_expander_mcp23017.Initialize(NULL));
-        WD_CHECK(wd_drv_io_expander_mcp23017.PowerControl(WD_POWER_FULL));
-
-        wd_drv_io_expander_mcp23017.Control(WD_EXPANDER_MCP23017_PIN_SW_LOGIC, 1);
-        wd_drv_io_expander_mcp23017.Control(WD_EXPANDER_MCP23017_PIN_MUX_A, 0);
-        wd_drv_io_expander_mcp23017.Control(WD_EXPANDER_MCP23017_PIN_MUX_B, 1);
-
-#endif
-
-#ifndef NDEBUG
-        WD_PRINT_DEBUG(WD_MSG_DELIMETER, WD_TERM_NULL);
-#endif
-    }
-#endif /// *******************************************************************   System Initialization #016 DRV_IO_Expander_MCP23017T }
 
     wd_env_init(0);
 
@@ -346,9 +309,9 @@ void Software_Interface_Initialization(
 
 void Device_Initialization(void) /// ************************************ ■ Device_Initialization {
 {
-    //	PeriphCommonClock_Config();
-
-    MPU_Config();
+#if (WD_MCU_HAS_DCACHE)
+    MPU_Config(); /* cache-capable core : background region + external memory attributes */
+#endif
 
 #if (WD_MCU_HAS_ICACHE)
     SCB_EnableICache();
@@ -357,35 +320,8 @@ void Device_Initialization(void) /// ************************************ ■ De
     SCB_EnableDCache();
 #endif
 
-    /* Initialize all configured peripherals : the MX_xxx_Init() functions CubeMX generates for the board (reference board list) */
-#if (RTE_COMPONENT_ADC_STM32H743XI)
-    MX_ADC1_Init();
-#endif
-    //	MX_ADC3_Init();
-    //	MX_BDMA_Init();
-    MX_DMA_Init();     //
-    MX_FDCAN1_Init();  //
-    MX_FMC_Init();     //
-    MX_GPIO_Init();    //
-    MX_QUADSPI_Init(); //
-#if (RTE_PLATFORM_TIME_RTC)
-    MX_RTC_Init();     //
-#endif
-    MX_SPI1_Init();    //
-    MX_SPI2_Init();    //
-    MX_SPI3_Init();    //
-    MX_SPI6_Init();    //
-    MX_TIM2_Init();    //
-    MX_TIM5_Init();
-    MX_TIM6_Init();        //
-    MX_UART4_Init();       //
-    MX_UART5_Init();       //
-    MX_UART8_Init();       //
-    MX_USART2_UART_Init(); //
-    MX_USART1_UART_Init(); //
-                           // MX_SPI5_Init();				//  adc ch4번 비활성화
-                           //	MX_SWPMI1_Init();			//
-                           //	MX_USB_OTG_HS_HCD_Init();
+    /* the MX_xxx_Init() functions CubeMX generates for the board (wd_board.h WD_BOARD_MX_INIT) */
+    WD_BOARD_MX_INIT();
 
     wd_time_init_dwt();
 #if 1
@@ -396,54 +332,58 @@ void Device_Initialization(void) /// ************************************ ■ De
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE();
+#if defined(GPIOD)
     __HAL_RCC_GPIOD_CLK_ENABLE();
+#endif
+#if defined(GPIOE)
     __HAL_RCC_GPIOE_CLK_ENABLE();
+#endif
+#if defined(GPIOF)
     __HAL_RCC_GPIOF_CLK_ENABLE();
+#endif
+#if defined(GPIOG)
     __HAL_RCC_GPIOG_CLK_ENABLE();
+#endif
+#if defined(GPIOH)
     __HAL_RCC_GPIOH_CLK_ENABLE();
+#endif
+#if defined(GPIOI)
     __HAL_RCC_GPIOI_CLK_ENABLE();
+#endif
+#if defined(GPIOJ)
     __HAL_RCC_GPIOJ_CLK_ENABLE();
+#endif
+#if defined(GPIOK)
     __HAL_RCC_GPIOK_CLK_ENABLE();
+#endif
 
-    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_DMA1);
-    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_DMA2);
-
+#if defined(RTE_PORT_DEBUG_SWO)
     wd_gpio_config(RTE_PORT_DEBUG_SWO, WD_GPIO_DIR_PERIPHERAL | WD_GPIO_TYPE_PUSH_PULL |
                                            WD_GPIO_SPEED_HIGH | WD_GPIO_PULL_UP |
                                            WD_GPIO_FUNC_PERI(GPIO_AF0_SWJ));
+#endif
 
-#if (RTE_COMPONENT_ADC_AD4134)
-    wd_gpio_config(RTE_PORT_SW_SPI_DIGIPOT_CS, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
+    /* soft SPI chip selects idle (high) before the devices are initialized */
+#if (RTE_COMPONENT_ADC_AD4134) && defined(RTE_PORT_SW_SPI_ADC_CS)
     wd_gpio_config(RTE_PORT_SW_SPI_ADC_CS, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
+#endif
+#if (RTE_COMPONENT_DIGIPOT) && defined(RTE_PORT_SW_SPI_DIGIPOT_CS)
+    wd_gpio_config(RTE_PORT_SW_SPI_DIGIPOT_CS, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
+#endif
+#if (RTE_COMPONENT_DDS) && defined(RTE_PORT_SW_SPI_DDS_CS)
     wd_gpio_config(RTE_PORT_SW_SPI_DDS_CS, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
+#endif
+#if (RTE_COMPONENT_DDS) && defined(RTE_PORT_SW_SPI_DDS_SUB_CS)
     wd_gpio_config(RTE_PORT_SW_SPI_DDS_SUB_CS, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
 #endif
-
-#if RTE_COMPONENT_IO_EXPANDER_MCP23017
-#else
-    HAL_GPIO_WritePin(MUX_CAP_SEL1_GPIO_Port, MUX_CAP_SEL1_Pin, GPIO_PIN_SET);
-    HAL_GPIO_WritePin(MUX_CAP_SEL2_GPIO_Port, MUX_CAP_SEL2_Pin, GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(MUX_CAP_SEL3_GPIO_Port, MUX_CAP_SEL3_Pin, GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(MUX_CAP_SEL4_GPIO_Port, MUX_CAP_SEL4_Pin, GPIO_PIN_RESET);
-#endif
-    wd_gpio_config(RTE_PORT_CTRL_LDO_5VA, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
-    //    wd_gpio_write(RTE_PORT_CTRL_LDO_5VA, WD_GPIO_SET);
-    HAL_GPIO_WritePin(CTRL_LDO_5VA_GPIO_Port, CTRL_LDO_5VA_Pin, GPIO_PIN_RESET); //
-
-    wd_gpio_write(RTE_PORT_LED_STATUS, WD_GPIO_SET);
-    wd_gpio_write(RTE_PORT_LED_POWER, WD_GPIO_CLEAR);
-    wd_gpio_write(RTE_PORT_LED_ERROR, WD_GPIO_SET);
-
-    wd_gpio_write(RTE_PORT_LED_RUN, WD_GPIO_SET);
-    wd_gpio_write(RTE_PORT_LED_ADC, WD_GPIO_CLEAR);
-    wd_gpio_write(RTE_PORT_LED_DDS, WD_GPIO_SET);
-    wd_gpio_write(RTE_PORT_LED_COMM, WD_GPIO_CLEAR);
+    /* product pins (power rails, LEDs, multiplexers ...) : App_Board_Initialize() / App_Initialize() */
 
     wd_time_wait_us(100);
 #endif
 
-    wd_print_hal_init_app_uart();
-    //    Console.Start();
+#if (RTE_PLATFORM_UART)
+    (void)wd_uart_console_open(); /* RTE_PLATFORM_CONSOLE_UART_HANDLE = console output + input */
+#endif
 
 #if (RTE_PLATFORM_PRINT_TELNET)
     wd_eth_telnet_initialize();
@@ -451,7 +391,10 @@ void Device_Initialization(void) /// ************************************ ■ De
 #endif
 
     printf(WD_COLOR_RESET WD_ANSI_CLEAR);
-    WD_PRINT_DEBUG(WD_MSG_DEBUG_CRLF, "Console [%d bps]", RTE_PLATFORM_PRINT_BAUDRATE);
+#if (RTE_PLATFORM_UART)
+    WD_PRINT_DEBUG(WD_MSG_DEBUG_CRLF, "Console [%lu bps]",
+                   (unsigned long)(RTE_PLATFORM_CONSOLE_UART_HANDLE)->Init.BaudRate);
+#endif
     WD_PRINT_INFO(WD_MSG_GREEN, MSG_LOGO);
 
     wd_time_config();
@@ -486,505 +429,26 @@ void Device_Initialization(void) /// ************************************ ■ De
 void Interrupt_Initialization(
     void) /// ************************************ ■ Interrupt_Initialization {
 {
-    NVIC_SetPriority(WWDG_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(PVD_AVD_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TAMP_STAMP_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(RTC_WKUP_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FLASH_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(RCC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI0_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream0_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream1_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream2_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream3_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream4_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream5_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream6_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(ADC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FDCAN1_IT0_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FDCAN2_IT0_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FDCAN1_IT1_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FDCAN2_IT1_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI9_5_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM1_BRK_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM1_UP_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM1_TRG_COM_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM1_CC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C1_EV_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C1_ER_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C2_EV_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C2_ER_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPI1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPI2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(USART1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(USART2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(USART3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(EXTI15_10_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(RTC_Alarm_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM8_BRK_TIM12_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM8_UP_TIM13_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM8_TRG_COM_TIM14_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM8_CC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA1_Stream7_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FMC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SDMMC1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM5_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPI3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(UART4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(UART5_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM6_DAC_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM7_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream0_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream1_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream2_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream3_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream4_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(ETH_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(ETH_WKUP_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FDCAN_CAL_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream5_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream6_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2_Stream7_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(USART6_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C3_EV_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C3_ER_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_HS_EP1_OUT_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_HS_EP1_IN_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_HS_WKUP_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_HS_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DCMI_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(RNG_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(FPU_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(UART7_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(UART8_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPI4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPI5_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPI6_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SAI1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LTDC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LTDC_ER_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMA2D_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SAI2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(QUADSPI_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LPTIM1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(CEC_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C4_EV_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(I2C4_ER_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SPDIF_RX_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_FS_EP1_OUT_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_FS_EP1_IN_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_FS_WKUP_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(OTG_FS_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMAMUX1_OVR_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_Master_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_TIMA_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_TIMB_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_TIMC_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_TIMD_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_TIME_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HRTIM1_FLT_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DFSDM1_FLT0_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DFSDM1_FLT1_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DFSDM1_FLT2_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DFSDM1_FLT3_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SAI3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SWPMI1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM15_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM16_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(TIM17_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(MDIOS_WKUP_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(MDIOS_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(JPEG_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(MDMA_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SDMMC2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(HSEM1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                     WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                     WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(ADC3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(DMAMUX2_OVR_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel0_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel1_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel2_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel3_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel4_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel5_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel6_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(BDMA_Channel7_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(COMP_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LPTIM2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LPTIM3_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LPTIM4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LPTIM5_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                      WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                      WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(LPUART1_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                       WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                       WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(CRS_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                   WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                   WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(SAI4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                                    WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                                    WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-    NVIC_SetPriority(WAKEUP_PIN_IRQn,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_NORMAL_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_NORMAL_HANDLER));
-
-    NVIC_SetPriority(RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ,
-                     NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
-                                         WD_INTERRUPT_PREEMPT_PRIORITY_HIGH_HANDLER,
-                                         WD_INTERRUPT_SUB_PRIORITY_HIGH_HANDLER));
-#if (RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ_DMA_TX)
-    NVIC_SetPriority(RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ_DMA_TX,
+    /* priorities of the interrupts the library uses; all others : CubeMX NVIC settings of the project */
+#if defined(RTE_PLATFORM_CONSOLE_UART_IRQ)
+    NVIC_SetPriority(RTE_PLATFORM_CONSOLE_UART_IRQ,
                      NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
                                          WD_INTERRUPT_PREEMPT_PRIORITY_HIGH_HANDLER,
                                          WD_INTERRUPT_SUB_PRIORITY_HIGH_HANDLER));
 #endif
-    //#if (RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ_DMA_RX)
-    NVIC_SetPriority(RTE_PLATFORM_PRINT_SERIAL_DRIVER_IRQ_DMA_RX,
+#if (RTE_COMPONENT_PROTOCOL_FACTORY)
+    NVIC_SetPriority(RTE_SERVICE_PROTOCOL_FACTORY_UART_DMA_IRQ,
                      NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
                                          WD_INTERRUPT_PREEMPT_PRIORITY_HIGH_HANDLER,
                                          WD_INTERRUPT_SUB_PRIORITY_HIGH_HANDLER));
-    //#endif
+#endif
     NVIC_SetPriority(RTE_PLATFORM_TIME_IRQ,
                      NVIC_EncodePriority(NVIC_GetPriorityGrouping(),
                                          WD_INTERRUPT_PREEMPT_PRIORITY_LOW_HANDLER,
                                          WD_INTERRUPT_SUB_PRIORITY_LOW_HANDLER));
 } /// *************************************************************************   Interrupt_Initialization }
 
+#if (WD_MCU_HAS_DCACHE)
 static void MPU_Config(void) /// ************************************ ■ MPU_Config {
 {
     MPU_Region_InitTypeDef MPU_InitStruct;
@@ -1007,13 +471,10 @@ static void MPU_Config(void) /// ************************************ ■ MPU_Co
 
     HAL_MPU_ConfigRegion(&MPU_InitStruct);
 
-    //  BANK2 (0xD0000000) 설정 (필수!)
-    //  MPU_InitStruct.BaseAddress = 0xD0000000;
-    //  HAL_MPU_ConfigRegion(&MPU_InitStruct);
-
-    /* Configure the MPU attributes as WB for SDRAM */
+#if (RTE_COMPONENT_SDRAM)
+    /* SDRAM : write-back cacheable */
     MPU_InitStruct.Enable = MPU_REGION_ENABLE;
-    MPU_InitStruct.BaseAddress = 0xD0000000;
+    MPU_InitStruct.BaseAddress = WD_SDRAM_ADDRESS_BASE;
     MPU_InitStruct.Size = MPU_REGION_SIZE_32MB;
     MPU_InitStruct.AccessPermission = MPU_REGION_FULL_ACCESS;
     MPU_InitStruct.IsBufferable = MPU_ACCESS_BUFFERABLE;
@@ -1023,12 +484,13 @@ static void MPU_Config(void) /// ************************************ ■ MPU_Co
     MPU_InitStruct.TypeExtField = MPU_TEX_LEVEL0;
     MPU_InitStruct.SubRegionDisable = 0x00;
     MPU_InitStruct.DisableExec = MPU_INSTRUCTION_ACCESS_ENABLE;
-
     HAL_MPU_ConfigRegion(&MPU_InitStruct);
+#endif
 
     /* Enable the MPU */
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 } /// *************************************************************************   MPU_Config }
+#endif /* WD_MCU_HAS_DCACHE */
 
 void Service_Initialization(
     void) /// *************************************** □ 02_Service #000 Initialization {

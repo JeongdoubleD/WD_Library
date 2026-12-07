@@ -70,8 +70,19 @@ extern "C" {
 #ifndef RTE_COMPONENT_INTERFACE_ETHERNET_BUFFER_SIZE
 #define RTE_COMPONENT_INTERFACE_ETHERNET_BUFFER_SIZE 2048
 #endif
+/* W6100 bus : WD_ETH_BUS_SPI = HAL SPI (DRIVER_HANDLE), WD_ETH_BUS_USER = project defines wd_eth_w6100_bus_init /
+   wd_eth_w6100_spi_read_byte / wd_eth_w6100_spi_write_byte (e.g. USART synchronous master, 3.2.0) */
+#define WD_ETH_BUS_SPI  0
+#define WD_ETH_BUS_USER 1
+#ifndef RTE_COMPONENT_INTERFACE_ETHERNET_BUS
+#define RTE_COMPONENT_INTERFACE_ETHERNET_BUS WD_ETH_BUS_SPI
+#endif
+#if (RTE_COMPONENT_INTERFACE_ETHERNET_BUS == WD_ETH_BUS_SPI)
 #ifndef RTE_COMPONENT_INTERFACE_ETHERNET_DRIVER_HANDLE
 #define RTE_COMPONENT_INTERFACE_ETHERNET_DRIVER_HANDLE (&hspi6)
+#endif
+#elif (RTE_COMPONENT_INTERFACE_ETHERNET_BUS != WD_ETH_BUS_USER)
+#error "RTE_COMPONENT_INTERFACE_ETHERNET_BUS : WD_ETH_BUS_SPI or WD_ETH_BUS_USER"
 #endif
 #ifndef RTE_COMPONENT_INTERFACE_ETHERNET_SOCKET_NUMBER_TCP_SERVER_APP
 #define RTE_COMPONENT_INTERFACE_ETHERNET_SOCKET_NUMBER_TCP_SERVER_APP 0
@@ -132,6 +143,8 @@ extern int32_t wd_eth_tcp_ops(uint8_t sock_num);
 void wd_eth_w6100_initialze(void);
 void wd_eth_reset_w6100(void);
 
+/* W6100 bus (WD_ETH_BUS_USER : defined by the project, MSB first, CPOL 0 / CPHA 0) */
+void wd_eth_w6100_bus_init(void);
 uint8_t wd_eth_w6100_spi_read_byte(void);
 void wd_eth_w6100_spi_write_byte(uint8_t byte);
 
@@ -332,6 +345,15 @@ int32_t wd_eth_telnet_ops(uint8_t sock_num);
 
 /* Application hook (weak) : fill network configuration. return true when filled. */
 bool wd_eth_user_net_info(wiz_NetInfo *net_info, uint16_t *port_app, uint16_t *port_debug);
+
+/**
+ * @brief  Application hook (weak) : traffic indicator of a network port (e.g. front panel LED).
+ *         Called from the port process when the port sent (tx), received (rx) or had an error since the last call.
+ * @param  port  network port (port->ID identifies it)
+ * @note   Thread context (network task). Must not block : start the LED here, turn it off in the application.
+ *         Default : no operation.
+ */
+void wd_eth_indicator_hook(wd_network_port_t *port, bool tx, bool rx, bool error);
 
 /**
  * @brief  Enable / disable packet dump logging of the application and debug TCP ports.
