@@ -15,7 +15,10 @@
  *  or keep an application register block in the application layer.
  ******************************************************************************/
 /* umbrella header first (before the guard) : any include order expands in the umbrella order */
-#include "wd.h"
+#include "wd_core.h"
+#if (RTE_SERVICE_MMU)
+#include "_wd_mmu.h"
+#endif
 
 #ifndef WD_SYSTEM_WD_REG_H
 #define WD_SYSTEM_WD_REG_H
@@ -24,12 +27,6 @@
 extern "C" {
 #endif
 
-#ifndef WD_REGISTER_REGION_ADDRESS
-#define WD_REGISTER_REGION_ADDRESS 0x24001000u /* placed by WD_LOCATION (override in wd_board.h) */
-#endif
-#ifndef WD_REGISTER_ALIAS_ADDRESS
-#define WD_REGISTER_ALIAS_ADDRESS 0x24002000u
-#endif
 #ifndef WD_REGISTER_USER_EVENT_NUMBER
 #define WD_REGISTER_USER_EVENT_NUMBER 8
 #endif

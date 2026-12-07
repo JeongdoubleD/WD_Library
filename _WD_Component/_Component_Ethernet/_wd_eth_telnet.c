@@ -32,14 +32,14 @@ static bool telnet_is_connected(void) {
              SOCK_ESTABLISHED));
 }
 
-/* core console output sink (was the Telnet branch of wd_print_hal_uart1_put_char) */
+/* core console output sink */
 static void telnet_putc(uint8_t ch) {
     if (telnet_is_connected() == true) {
         wd_eth_telnet_write_telnet(&ch, 1U, 0U);
     }
 }
 
-/* core console input source (was the Telnet branch of wd_print_hal_uart1_get_char) */
+/* core console input source */
 static int32_t telnet_getc(void) {
     int32_t ch = -1;
 

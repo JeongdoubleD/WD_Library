@@ -18,7 +18,7 @@ extern "C" {
 #include "wd_core.h"
 
 
-/* output back-ends (_PF_Print_hal UART, Telnet, ITM, RTT ...) are optional modules outside the core :
+/* output back-ends (_wd_uart console, Telnet, ITM, RTT ...) are optional modules outside the core :
    they register themselves with wd_print_register_output() / wd_print_register_input() */
 
 #define WD_TERM_SOH       "\001" // ASCII Start Of Header   [Level]

@@ -215,7 +215,8 @@ int32_t wd_mmu_access(void *dst, void *src, uint32_t num, uint32_t arg) {
     } break;
 
     case WD_MMU_COMMAND_INIT_0xFF_BULK: {
-        addr |= MEMORY_ADDRESS_OPTION_MASK;
+        /* block erase is chosen by the block device (Erase_Block_Addr / alignment / size) :
+         * no option bit on the address (the block device range check would reject it) */
         WD_LOG_DEBUG("WD_MMU%s:Init_Bulk(0x%.8X, 0xFF, %d)", object_name(object), addr, num);
         if (object == WD_MMU_OBJECT_RAM) {
             memset((void *)addr, 0xFF, size);
@@ -266,7 +267,10 @@ end:
 
 int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
     uint32_t argument;
-    int32_t ret[3];
+    int32_t ret[WD_MMU_OBJECT_SIZE];
+    /* only objects 0 .. Object_Size-1 are read, compared and masked (3.2.1, 102 R10) */
+    int n = (object->Object_Size < WD_MMU_OBJECT_SIZE) ? (int)object->Object_Size : (int)WD_MMU_OBJECT_SIZE;
+    uint8_t used = (uint8_t)((1U << n) - 1U);
 
     argument = arg & (WD_MMU_COMMAND_MSK | WD_MMU_ARGUMENT_MSK);
 
@@ -278,7 +282,10 @@ int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
     }
     {
         int i;
-        for (i = 0; i < object->Object_Size; i++) {
+        for (i = n; i < (int)WD_MMU_OBJECT_SIZE; i++) {
+            ret[i] = WD_CODE_ARGUMENT_UNMATCH; /* not read : never compared or copied */
+        }
+        for (i = 0; i < n; i++) {
             ret[i] = wd_mmu_access(object->Object[i], wd_global.Shared.MMU_Multi_Read_Buf[i],
                                    object->Num, WD_MMU_OBJECT_AUTO | argument);
 
@@ -376,19 +383,16 @@ int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
         // All Fail
     }
 
-    if (ret[0] < 0) {
-        object->Mask |= WD_BIT0;
+    {
+        int i;
+        for (i = 0; i < n; i++) {
+            if (ret[i] < 0) {
+                object->Mask |= (uint8_t)(1U << i);
+            }
+        }
     }
 
-    if (ret[1] < 0) {
-        object->Mask |= WD_BIT1;
-    }
-
-    if (ret[2] < 0) {
-        object->Mask |= WD_BIT2;
-    }
-
-    if ((object->Mask & (WD_BIT0 | WD_BIT1 | WD_BIT2)) == (WD_BIT0 | WD_BIT1 | WD_BIT2)) {
+    if ((object->Mask & used) == used) {
         object->Mask = WD_MMU_OBJECT_ALL;
     } else {
         if (object->Num > sizeof(wd_global.Shared.MMU_Multi_Read_Buf[0])) {

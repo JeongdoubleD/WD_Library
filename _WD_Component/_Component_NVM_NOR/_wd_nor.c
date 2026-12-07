@@ -12,7 +12,7 @@
 
 #if 1 // 토글
 
-#if (RTE_COMPONENT_BLOCK_DEVICE_NOR_FLASH_MX66L2G45G)
+#if (RTE_COMPONENT_NVM_NOR_FLASH)
 #define API_VALIDATION 0
 
 static wd_blockdev_instance_info_t Block_Device_NOR_Flash_Info = {
@@ -113,7 +113,9 @@ static wd_blockdev_instance_resources_t Block_Device_NOR_Flash_Resources = {
 __USED static wd_blockdev_instance_resources_t *const LOCAL_RES = &Block_Device_NOR_Flash_Resources;
 
 /**************************************************************************************************************************************************************/
-#if 1 /// Low Level Driver - MX66L2G45G, LLD, v0.2.zip *******************************************************************************************************{
+#define NOR_ADDRESS_SIZE ((WD_NOR_ADDR_4B) ? QSPI_ADDRESS_32_BITS : QSPI_ADDRESS_24_BITS)
+
+#if 1 /// Low Level Driver - MX66L2G45G LLD v0.2 command set (other chips : table in _wd_nor.h) *******************************************************************************************************{
 /**************************************************************************************************************************************************************/
 /*** MX66 series command hex code definition ***/
 //ID comands
@@ -212,39 +214,27 @@ __USED static wd_blockdev_instance_resources_t *const LOCAL_RES = &Block_Device_
 
 #define FLASH_CMD_NOP 0x00 //NOP (No Operation)
 
-typedef struct {
-    uint16_t WIP : 1;  // Bit 0: Write In Progress (1=Write/Erase in progress, 0=Idle)
-    uint16_t WEL : 1;  // Bit 1: Write Enable Latch (1=Write Enabled, 0=Write Disabled)
-    uint16_t BP0 : 1;  // Bit 2: Block Protect Bit 0
-    uint16_t BP1 : 1;  // Bit 3: Block Protect Bit 1
-    uint16_t BP2 : 1;  // Bit 4: Block Protect Bit 2
-    uint16_t BP3 : 1;  // Bit 5: Block Protect Bit 3
-    uint16_t QE : 1;   // Bit 6: Quad Enable (1=Quad mode enabled, 0=Disabled)
-    uint16_t SRWD : 1; // Bit 7: Status Register Write Protect (1=Disabled, 0=Enabled)
+/* status : [0] = register 1 (RDSR), [1] = register 2 (WD_NOR_CMD_RDREG2) - meaning of the bits : chip table in _wd_nor.h */
+typedef uint8_t wd_nor_status_t[2];
+#define NOR_SR1_WIP  0x01U
+#define NOR_SR1_WEL  0x02U
+#define NOR_SR1_SRWD 0x80U /* MX66 SRWD / XT25F SRP0 */
 
-    uint16_t ODS0 : 1; // Bit 0: Output Driver Strength Bit 0
-    uint16_t ODS1 : 1; // Bit 1: Output Driver Strength Bit 1
-    uint16_t ODS2 : 1; // Bit 2: Output Driver Strength Bit 2
-    uint16_t TB : 1;   // Bit 3: Top/Bottom Protect (0=Top area, 1=Bottom area)
-    uint16_t PBE : 1;  // Bit 4: Preamble Bit Enable
-    uint16_t A4B : 1;  // Bit 5: 4-Byte Address Mode Enable (1=4-byte, 0=3-byte)
-    uint16_t DC0 : 1;  // Bit 6: Dummy Cycle Bit 0
-    uint16_t DC1 : 1;  // Bit 7: Dummy Cycle Bit 1
-} MX66L2G45G_STATUS_REGISTER;
-
-static MX66L2G45G_STATUS_REGISTER QSPI_Status_Register;
+static wd_nor_status_t QSPI_Status_Register;
 
 static int32_t QSPI_Read_Status_Register(QSPI_HandleTypeDef *qspi, void *data);
 
 static uint32_t QSPI_StatusMatch = 0;
-void HAL_QSPI_StatusMatchCallback(QSPI_HandleTypeDef *qspi) {
+void wd_nor_qspi_status_match_handler(QSPI_HandleTypeDef *qspi) {
     UNUSED(qspi);
     QSPI_StatusMatch++;
 }
 
 static void block_device_nor_flash_callback(uint32_t event);
-void HAL_QSPI_ErrorCallback(QSPI_HandleTypeDef *qspi) {
-    UNUSED(qspi);
+void wd_nor_qspi_error_handler(QSPI_HandleTypeDef *qspi) {
+    if (qspi != RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE) {
+        return;
+    }
     WD_LOG_ERROR();
     block_device_nor_flash_callback(WDIF_EVENT_TRANSFER_ERROR);
 }
@@ -295,14 +285,14 @@ static int32_t QSPI_Write_Enable(QSPI_HandleTypeDef *qspi) {
     }
 
     {
-        MX66L2G45G_STATUS_REGISTER status;
+        wd_nor_status_t status;
 
-        if (QSPI_Read_Status_Register(qspi, &status) != WD_CODE_OK) {
+        if (QSPI_Read_Status_Register(qspi, status) != WD_CODE_OK) {
             WD_LOG_ERROR();
             return WD_CODE_ERROR;
         }
 
-        if (status.WEL != 1) {
+        if ((status[0] & NOR_SR1_WEL) == 0U) {
             WD_LOG_ERROR();
             return WD_CODE_ERROR;
         }
@@ -394,13 +384,9 @@ static int32_t QSPI_Reset(QSPI_HandleTypeDef *qspi) {
     return WD_CODE_OK;
 }
 
-static void QSPI_Print_Status_Register(MX66L2G45G_STATUS_REGISTER *status) {
-    WD_PRINT_DEBUG(WD_MSG_DEBUG_CRLF,
-                   "[MX66L2G45G Status Reg] WIP : %u    WEL : %u    BP : %u%u%u%u    QE : %u    "
-                   "SRWD : %u    ODS : %u%u%u    TB : %u    PBE : %u    A4B : %u    DC0 : %u%u",
-                   status->WIP, status->WEL, status->BP0, status->BP1, status->BP2, status->BP3,
-                   status->QE, status->SRWD, status->ODS0, status->ODS1, status->ODS2, status->TB,
-                   status->PBE, status->A4B, status->DC0, status->DC1);
+static void QSPI_Print_Status_Register(const uint8_t *status) {
+    WD_PRINT_DEBUG(WD_MSG_DEBUG_CRLF, "[" WD_NOR_CHIP_NAME " Status] reg1 : %02X    reg2 : %02X", status[0],
+                   status[1]);
 }
 
 static int32_t QSPI_Read_Status_Register(QSPI_HandleTypeDef *qspi, void *data) {
@@ -438,7 +424,7 @@ static int32_t QSPI_Read_Status_Register(QSPI_HandleTypeDef *qspi, void *data) {
         return WD_CODE_ERROR;
     }
 
-    sCommand.Instruction = FLASH_CMD_RDCR;
+    sCommand.Instruction = WD_NOR_CMD_RDREG2;
 
     if (HAL_QSPI_Command(qspi, &sCommand, HAL_QSPI_TIMEOUT_DEFAULT_VALUE) != HAL_OK) {
         WD_LOG_ERROR();
@@ -461,7 +447,7 @@ static int32_t QSPI_Write_Status_Register(QSPI_HandleTypeDef *qspi, void *data) 
     QSPI_CommandTypeDef sCommand;
     QSPI_AutoPollingTypeDef sConfig;
 
-    MX66L2G45G_STATUS_REGISTER *status = (MX66L2G45G_STATUS_REGISTER *)data;
+    uint8_t *status = (uint8_t *)data;
 
     QSPI_Write_Enable(qspi);
 
@@ -479,7 +465,7 @@ static int32_t QSPI_Write_Status_Register(QSPI_HandleTypeDef *qspi, void *data) 
 
     sCommand.DataMode = QSPI_DATA_1_LINE;
     sCommand.DummyCycles = 0;
-    sCommand.NbData = sizeof(*status);
+    sCommand.NbData = 2U; /* register 1 + register 2 */
 
     sCommand.DdrMode = QSPI_DDR_MODE_DISABLE;
     sCommand.DdrHoldHalfCycle = QSPI_DDR_HHC_ANALOG_DELAY;
@@ -553,6 +539,7 @@ static int32_t QSPI_Read_ID(QSPI_HandleTypeDef *qspi, void *data) {
     return WD_CODE_OK;
 }
 
+#if (WD_NOR_ADDR_4B) /* EN4B only */
 static int32_t QSPI_Send_Command(QSPI_HandleTypeDef *qspi, uint8_t cmd) {
     QSPI_CommandTypeDef sCommand;
 
@@ -582,6 +569,7 @@ static int32_t QSPI_Send_Command(QSPI_HandleTypeDef *qspi, uint8_t cmd) {
 
     return WD_CODE_OK;
 }
+#endif /* WD_NOR_ADDR_4B */
 
 #if (API_VALIDATION)
 static int32_t QSPI_Chip_Erase(QSPI_HandleTypeDef *qspi) // 215332 ms
@@ -718,7 +706,7 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
             (RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE)->Init.SampleShifting =
                 QSPI_SAMPLE_SHIFTING_HALFCYCLE; //QSPI_SAMPLE_SHIFTING_NONE;
             (RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE)->Init.FlashSize =
-                27; // 2^(27 + 1) = 256 Mbytes
+                WD_NOR_QSPI_FLASH_SIZE; /* chip table */
             (RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE)->Init.ChipSelectHighTime =
                 QSPI_CS_HIGH_TIME_1_CYCLE;
             (RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE)->Init.ClockMode = QSPI_CLOCK_MODE_0;
@@ -745,31 +733,31 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
                     LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
                 }
 
-                if ((version[0] != 0xC2) || (version[1] != 0x20) ||
-                    (version[2] != 0x1C)) // Manufacturer ID // Memory Type // Capacity
                 {
-                    WD_LOG_ERROR("NVM_NOR_Flash JEDEC ID Error");
-                    LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
-                }
+                    static const uint8_t expected[3] = WD_NOR_JEDEC_ID;
 
-                if (version[2] < 0x1C) {
-                    WD_LOG_ERROR("NVM_NOR_Flash Size too Small");
-                    LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
+                    if (memcmp(version, expected, sizeof(expected)) != 0) {
+                        WD_LOG_ERROR("NVM_NOR_Flash JEDEC ID Error (expected " WD_NOR_CHIP_NAME " %02X %02X %02X)",
+                                     expected[0], expected[1], expected[2]);
+                        LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
+                    }
                 }
                 WD_PRINT_DEBUG(WD_MSG_DEBUG_CRLF,
-                               "[MX66L2G45G JEDEC Code] Manufacturer ID : %02X    Memory Type : "
+                               "[" WD_NOR_CHIP_NAME " JEDEC Code] Manufacturer ID : %02X    Memory Type : "
                                "%02X    Capacity : %02X",
                                version[0], version[1], version[2]);
             }
         }
 
         if (QSPI_Read_Status_Register(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE,
-                                      &QSPI_Status_Register) != WD_CODE_OK) {
+                                      QSPI_Status_Register) != WD_CODE_OK) {
             WD_LOG_ERROR();
             LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
         }
 
-        if ((QSPI_Status_Register.QE != 1) || (QSPI_Status_Register.SRWD != 0)) {
+        if (((QSPI_Status_Register[0] & WD_NOR_REG1_SET) != WD_NOR_REG1_SET) ||
+            ((QSPI_Status_Register[0] & WD_NOR_REG1_CLR) != 0U) ||
+            ((QSPI_Status_Register[1] & WD_NOR_REG2_NEED) != WD_NOR_REG2_NEED)) {
             GPIO_InitTypeDef GPIO_InitStruct = {0};
 
             GPIO_InitStruct.Pin = RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN;
@@ -781,26 +769,16 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
             HAL_GPIO_WritePin(RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT,
                               RTE_COMPONENT_NVM_NOR_FLASH_DQ2_PIN, GPIO_PIN_SET);
 
-            if (QSPI_Status_Register.QE != 1) {
-                WD_LOG_ERROR("NVM_NOR_Flash Error Quad Enable");
-            }
+            WD_LOG_ERROR("NVM_NOR_Flash status registers not set (reg1 %02X reg2 %02X) : writing",
+                         QSPI_Status_Register[0], QSPI_Status_Register[1]);
 
-            if (QSPI_Status_Register.SRWD != 0) {
-                WD_LOG_ERROR("NVM_NOR_Flash Error SRP (Status Register Protect)");
-            }
-
-            QSPI_Status_Register.QE = 1;
-            QSPI_Status_Register.SRWD = 0;
-
-            QSPI_Status_Register.ODS0 = 1;
-            QSPI_Status_Register.ODS1 = 1;
-            QSPI_Status_Register.ODS2 = 1;
-            QSPI_Status_Register.TB = 1;
-            QSPI_Status_Register.PBE = 0;
-            QSPI_Status_Register.A4B = 1;
+            QSPI_Status_Register[0] =
+                (uint8_t)((QSPI_Status_Register[0] & (uint8_t)~WD_NOR_REG1_CLR) | WD_NOR_REG1_SET);
+            QSPI_Status_Register[1] =
+                (uint8_t)((QSPI_Status_Register[1] & (uint8_t)~WD_NOR_REG2_CLR) | WD_NOR_REG2_SET);
 
             if (QSPI_Write_Status_Register(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE,
-                                           &QSPI_Status_Register) != WD_CODE_OK) {
+                                           QSPI_Status_Register) != WD_CODE_OK) {
                 WD_LOG_ERROR();
                 LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
             }
@@ -813,23 +791,24 @@ static int32_t block_device_nor_flash_power_control(wd_power_state_t state) {
             HAL_GPIO_Init(RTE_COMPONENT_NVM_NOR_FLASH_DQ2_GPIO_PORT, &GPIO_InitStruct);
         }
 
-        if (QSPI_Status_Register.A4B != 1) {
-            QSPI_Send_Command(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE, FLASH_CMD_EN4B);
-        }
+#if (WD_NOR_ADDR_4B)
+        QSPI_Send_Command(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE, FLASH_CMD_EN4B);
+#endif
 
-        memset(&QSPI_Status_Register, 0, sizeof(QSPI_Status_Register));
+        memset(QSPI_Status_Register, 0, sizeof(QSPI_Status_Register));
 
         if (QSPI_Read_Status_Register(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE,
-                                      &QSPI_Status_Register) != WD_CODE_OK) {
+                                      QSPI_Status_Register) != WD_CODE_OK) {
             WD_LOG_ERROR("Status Write");
-            QSPI_Print_Status_Register(&QSPI_Status_Register);
+            QSPI_Print_Status_Register(QSPI_Status_Register);
             LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
         }
 
-        QSPI_Print_Status_Register(&QSPI_Status_Register);
+        QSPI_Print_Status_Register(QSPI_Status_Register);
 
-        if ((QSPI_Status_Register.QE != 1) || (QSPI_Status_Register.SRWD != 0) ||
-            (QSPI_Status_Register.A4B != 1)) {
+        if (((QSPI_Status_Register[0] & WD_NOR_REG1_SET) != WD_NOR_REG1_SET) ||
+            ((QSPI_Status_Register[0] & WD_NOR_REG1_CLR) != 0U) ||
+            ((QSPI_Status_Register[1] & WD_NOR_REG2_VERIFY) != WD_NOR_REG2_VERIFY)) {
             WD_LOG_ERROR("NVM_NOR_Flash Error Protect");
             LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
         }
@@ -923,10 +902,10 @@ static int32_t block_device_nor_flash_write(uint32_t addr, const void *data, uin
 
                 /* Write status register */
                 sCommand.InstructionMode = QSPI_INSTRUCTION_1_LINE;
-                sCommand.Instruction = FLASH_CMD_4PP4B;
+                sCommand.Instruction = WD_NOR_CMD_PROGRAM;
 
-                sCommand.AddressMode = QSPI_ADDRESS_4_LINES;
-                sCommand.AddressSize = QSPI_ADDRESS_32_BITS;
+                sCommand.AddressMode = WD_NOR_PROGRAM_ADDR_LINES;
+                sCommand.AddressSize = NOR_ADDRESS_SIZE;
                 sCommand.Address = phys; //addr;
 
                 sCommand.AlternateByteMode = QSPI_ALTERNATE_BYTES_NONE;
@@ -981,21 +960,21 @@ static int32_t block_device_nor_flash_write(uint32_t addr, const void *data, uin
 
                 /* Read status until device ready */
                 do {
-                    MX66L2G45G_STATUS_REGISTER status_register;
+                    wd_nor_status_t status_register;
 
                     if (QSPI_Read_Status_Register(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE,
-                                                  &status_register) != WD_CODE_OK) {
+                                                  status_register) != WD_CODE_OK) {
                         WD_LOG_ERROR();
                         block_device_nor_flash_callback(WDIF_EVENT_TRANSFER_ERROR);
                         ret = WD_CODE_ERROR;
                         goto __end__;
                     }
 
-                    if (status_register.SRWD != 0U) {
+                    if ((status_register[0] & NOR_SR1_SRWD) != 0U) {
                         LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
                     }
 
-                    if (status_register.WIP == 0U) {
+                    if ((status_register[0] & NOR_SR1_WIP) == 0U) {
                         LOCAL_RES->Info->Status &= ~(uint32_t)WDIF_BLOCK_DEVICE_STATUS_BUSY;
 
                     } else {
@@ -1083,10 +1062,10 @@ static int32_t block_device_nor_flash_read(uint32_t addr, void *data, uint32_t n
         QSPI_CommandTypeDef sCommand;
 
         sCommand.InstructionMode = QSPI_INSTRUCTION_1_LINE;
-        sCommand.Instruction = FLASH_CMD_4READ4B;
+        sCommand.Instruction = WD_NOR_CMD_READ;
 
         sCommand.AddressMode = QSPI_ADDRESS_4_LINES;
-        sCommand.AddressSize = QSPI_ADDRESS_32_BITS;
+        sCommand.AddressSize = NOR_ADDRESS_SIZE;
         sCommand.Address = phys; //addr;
 
         sCommand.AlternateByteMode = QSPI_ALTERNATE_BYTES_NONE;
@@ -1094,7 +1073,7 @@ static int32_t block_device_nor_flash_read(uint32_t addr, void *data, uint32_t n
         sCommand.AlternateBytesSize = QSPI_ALTERNATE_BYTES_8_BITS;
 
         sCommand.DataMode = QSPI_DATA_4_LINES;
-        sCommand.DummyCycles = 6;
+        sCommand.DummyCycles = WD_NOR_READ_DUMMY;
         sCommand.NbData = num;
 
         sCommand.DdrMode = QSPI_DDR_MODE_DISABLE;
@@ -1189,13 +1168,13 @@ static int32_t block_device_nor_flash_erase(uint32_t addr, const uint8_t data, u
             if ((LOCAL_RES->Capabilities.Erase_Block_Addr > 0) &&
                 (addr >= LOCAL_RES->Capabilities.Erase_Block_Addr) &&
                 (addr % LOCAL_RES->Capabilities.Erase_Block_Size == 0)) {
-                sCommand.Instruction = FLASH_CMD_BE4B;
+                sCommand.Instruction = WD_NOR_CMD_ERASE_BLOCK;
             } else {
-                sCommand.Instruction = FLASH_CMD_SE4B;
+                sCommand.Instruction = WD_NOR_CMD_ERASE_SECTOR;
             }
 
             sCommand.AddressMode = QSPI_ADDRESS_1_LINE;
-            sCommand.AddressSize = QSPI_ADDRESS_32_BITS;
+            sCommand.AddressSize = NOR_ADDRESS_SIZE;
             sCommand.Address = phys; //addr;
 
             sCommand.AlternateByteMode = QSPI_ALTERNATE_BYTES_NONE;
@@ -1309,16 +1288,16 @@ static int32_t block_device_nor_flash_get_status(void) {
 #endif
 
     if (QSPI_Read_Status_Register(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE,
-                                  &QSPI_Status_Register) != WD_CODE_OK) {
+                                  QSPI_Status_Register) != WD_CODE_OK) {
         WD_LOG_ERROR();
         ret = WD_CODE_ERROR_TIMEOUT;
     } else {
-        if (QSPI_Status_Register.SRWD) {
+        if ((QSPI_Status_Register[0] & NOR_SR1_SRWD) != 0U) {
             LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_ERROR;
             ret = WD_CODE_ERROR;
         }
 
-        if (QSPI_Status_Register.WIP) {
+        if ((QSPI_Status_Register[0] & NOR_SR1_WIP) != 0U) {
             LOCAL_RES->Info->Status |= WDIF_BLOCK_DEVICE_STATUS_BUSY;
             ret = WD_CODE_ERROR_BUSY;
         } else {
@@ -1390,7 +1369,7 @@ static void block_device_nor_flash_validation(void) {
     QSPI_Chip_Erase(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE);
     debug_time = wd_time_calc_ms(&debug_time);
     WD_PRINT_INFO(WD_MSG_TITLE, "%-120s" WD_COLOR_TIME "Time : %u" WD_COLOR_RESET "\r\n",
-                  "[MX66L2G45G Validation Initialize] - Chip Erase [ms]", debug_time);
+                  "[" WD_NOR_CHIP_NAME " Validation Initialize] - Chip Erase [ms]", debug_time);
 
     for (i = 0; i < LOCAL_RES->Capabilities.Size; i += LOCAL_RES->Capabilities.Erase_Sector_Size) {
         memset(api_validation->R_buf, 0, sizeof(api_validation->R_buf));
@@ -1405,7 +1384,7 @@ static void block_device_nor_flash_validation(void) {
     }
 
     WD_PRINT_INFO(WD_MSG_TITLE | WD_MSG_FLAG_DELIMETER, WD_TERM_NULL);
-    WD_PRINT_INFO(WD_MSG_TITLE_CRLF, "[MX66L2G45G Validation]");
+    WD_PRINT_INFO(WD_MSG_TITLE_CRLF, "[" WD_NOR_CHIP_NAME " Validation]");
     WD_PRINT_INFO(WD_MSG_TITLE | WD_MSG_FLAG_DELIMETER, WD_TERM_NULL);
 
     /*--------------- Step 1 - Byte Write ---------------*/
@@ -1557,7 +1536,7 @@ static void block_device_nor_flash_validation(void) {
     }
 
     WD_PRINT_INFO(WD_MSG_TITLE | WD_MSG_FLAG_DELIMETER, WD_TERM_NULL);
-    WD_PRINT_INFO(WD_MSG_TITLE_CRLF, "[MX66L2G45G API Validation]");
+    WD_PRINT_INFO(WD_MSG_TITLE_CRLF, "[" WD_NOR_CHIP_NAME " API Validation]");
     WD_PRINT_INFO(WD_MSG_TITLE | WD_MSG_FLAG_DELIMETER, WD_TERM_NULL);
 
     /*--------------- Step 1 - Byte Write (erased) ---------------*/
@@ -1808,7 +1787,7 @@ static void block_device_nor_flash_validation(void) {
     QSPI_Chip_Erase(RTE_COMPONENT_NVM_NOR_FLASH_DRIVER_HANDLE);
     debug_time = wd_time_calc_ms(&debug_time);
     WD_PRINT_INFO(WD_MSG_TITLE, "%-120s" WD_COLOR_TIME "Time : %u [ms]" WD_COLOR_RESET "\r\n",
-                  "[MX66L2G45G Validation Finalize] - Chip Erase", debug_time);
+                  "[" WD_NOR_CHIP_NAME " Validation Finalize] - Chip Erase", debug_time);
     WD_PRINT_INFO(WD_MSG_TITLE | WD_MSG_FLAG_DELIMETER, WD_TERM_NULL);
 #endif
 }
@@ -1836,6 +1815,6 @@ __USED wd_nor_debug_block_device_nor_flash_t wd_nor_dbg_block_device_nor_flash =
 };
 #endif
 
-#endif //#if (RTE_COMPONENT_BLOCK_DEVICE_NOR_FLASH_MX66L2G45G)
+#endif /* RTE_COMPONENT_NVM_NOR_FLASH */
 
 #endif // #if 1 // 토글

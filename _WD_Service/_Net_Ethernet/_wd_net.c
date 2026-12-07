@@ -10,7 +10,7 @@
 
 #include "wd.h"
 
-#if (RTE_SERVICE_NET_CAN) || (RTE_SERVICE_NET_ETHERNET) /* common part of the network services */
+#if (RTE_SERVICE_NET_CAN) || (RTE_SERVICE_NET_ETHERNET) || (RTE_SERVICE_NET_SERIAL) /* common part of the network services */
 
 //#if   (RTE_CONFIG_SOFTWARE_TYPE == RTE_SOFTWARE_TYPE_BOOTLOADER)
 //#define WD_CONF_CONSOLE_LEVEL_COMPILE                                             WD_CONSOLE_LEVEL_INFO
@@ -120,4 +120,4 @@ int32_t wd_net_protocol_parser(const void *port_ptr, uint8_t *head, uint8_t *tai
     return (idx);
 }
 
-#endif /* RTE_SERVICE_NET_CAN || RTE_SERVICE_NET_ETHERNET */
+#endif /* RTE_SERVICE_NET_CAN || RTE_SERVICE_NET_ETHERNET || RTE_SERVICE_NET_SERIAL */

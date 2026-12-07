@@ -22,7 +22,7 @@
 extern "C" {
 #endif
 
-#include "wd.h"
+#include "wd_core.h"
 
 #if (RTE_RTOS)
 

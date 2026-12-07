@@ -94,9 +94,7 @@
 #if (RTE_RTOS)
 #include "FreeRTOS.h"
 #include "task.h"
-#include "cmsis_os.h"
-#include "cmsis_os2.h"
-#include "freertos.h"
+#include "cmsis_os2.h" /* CMSIS-RTOS2 API only (CubeMX or ARM CMSIS-FreeRTOS, 3.2.0) */
 #endif
 
 /* ----------------------------------------------------------------------------- core modules */
@@ -144,6 +142,7 @@ typedef enum {
     WD_STATUS_SOURCE_SDRAM,
     WD_STATUS_SOURCE_NVM_FLASH,
     WD_STATUS_SOURCE_TEMPERATURE_SENSOR,
+    WD_STATUS_SOURCE_ETHERNET, /* W6100 chip check (no register field) */
     WD_STATUS_SOURCE_MAX
 } wd_status_source_t;
 
@@ -188,9 +187,18 @@ void wd_time_rtc_second_hook(void);
  * @param  source  wd_status_source_t
  * @param  status  WD_STATUS_OK or WD_STATUS_ERROR
  * @note   May be called from thread or ISR context. Must not block. Default : no operation.
- *         _WD_System maps it to wd_reg_status.
+ *         _WD_System maps it to wd_reg_status. Projects use wd_core_status_user_hook (do not redefine this one).
  */
 void wd_core_status_hook(wd_status_source_t source, wd_status_t status);
+
+/**
+ * @brief  Project side of the component health report (e.g. error LED). Called by wd_core_status_hook
+ *         (after _WD_System has updated wd_reg_status).
+ * @param  source  wd_status_source_t
+ * @param  status  WD_STATUS_OK or WD_STATUS_ERROR
+ * @note   May be called from thread or ISR context. Must not block. Default (weak) : no operation.
+ */
+void wd_core_status_user_hook(wd_status_source_t source, wd_status_t status);
 
 #ifdef __cplusplus
 }

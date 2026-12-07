@@ -10,7 +10,7 @@
  *  (cast to an application structure, max WD_ENVIRONMENT_USER_SIZE bytes).
  ******************************************************************************/
 /* umbrella header first (before the guard) : any include order expands in the umbrella order */
-#include "wd.h"
+#include "wd_core.h"
 
 #ifndef WD_SYSTEM_WD_ENV_H
 #define WD_SYSTEM_WD_ENV_H

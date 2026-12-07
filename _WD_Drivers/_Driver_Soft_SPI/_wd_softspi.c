@@ -76,7 +76,7 @@ static void spi_wait(uint32_t cycles) {
 }
 
 static uint32_t spi_idle_level(const wd_softspi_resources_t *dev) {
-    return ((dev->Mode & WD_DRIVER_SPI_SOFT_CPOL) != 0U) ? 1U : 0U;
+    return ((dev->Info->Mode & WD_DRIVER_SPI_SOFT_CPOL) != 0U) ? 1U : 0U;
 }
 
 /* clock line to its idle level (before a transfer) */
@@ -99,7 +99,7 @@ static uint8_t spi_shift_byte(wd_softspi_resources_t *dev, uint8_t out, uint32_t
                               uint32_t half) {
     const uint32_t idle = spi_idle_level(dev);
     const uint32_t active = idle ^ 1U;
-    const bool late_sample = ((dev->Mode & WD_DRIVER_SPI_SOFT_CPHA) != 0U);
+    const bool late_sample = ((dev->Info->Mode & WD_DRIVER_SPI_SOFT_CPHA) != 0U);
     const bool drive = ((flags & WD_DRIVER_SPI_SOFT_XFER_MASTER_NO_TX) == 0U);
     const bool sample = ((flags & WD_DRIVER_SPI_SOFT_XFER_MASTER_NO_RX) == 0U);
     uint8_t in = 0U;

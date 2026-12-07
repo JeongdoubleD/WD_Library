@@ -12,18 +12,24 @@
 
 #if (RTE_COMPONENT_THERMOMETER_NTC)
 
-/***************************************************************************************************************************************************************
- **********  NTC(NTCALUG02A103F161A) + 내부 ADC(PA1_C, ADC1_INP1) 회로 상수
- **********  REF3V(3.0V) -> R246(330옴) -> [NODE, PA1_C로 버퍼 후 입력] -> NTC -> GND
- **************************************************************************************************************************************************************/
-#define NTC_R25_OHM          (10000.0f) // NTCALUG02A103F161A 데이터시트 R25
-#define NTC_BETA_25_85       (3435.0f)  // NTCALUG02A103F161A 데이터시트 B25/85
-#define NTC_T25_KELVIN       (298.15f)  // 25℃ = 298.15K
-#define NTC_DIVIDER_R246_OHM (330.0f)   // REF3V - R246 - NODE 분압 저항
-#define NTC_DIVIDER_REF3V_VOLTAGE \
-    (3.0f) // LM4040DIM3-3.0 정밀 기준전압 (분압 여기 전압, ADC 기준전압과 다름)
-#define NTC_ADC_VREF_VOLTAGE    (3.3f)     // ADC 기준전압 VDDA
-#define NTC_ADC_RESOLUTION_MAX  (65535.0f) // 16bit
+/* circuit (wd_board.h, 3.0.0) : EXCITATION -> SERIES_R -> node (ADC input) -> NTC -> GND
+ *   RTE_COMPONENT_THERMOMETER_NTC_R25_OHM       NTC resistance at 25 C
+ *   RTE_COMPONENT_THERMOMETER_NTC_BETA          NTC B constant (B25/85)
+ *   RTE_COMPONENT_THERMOMETER_NTC_SERIES_OHM    series resistor between the excitation voltage and the node
+ *   RTE_COMPONENT_THERMOMETER_NTC_EXCITATION_V  divider supply voltage
+ *   RTE_COMPONENT_THERMOMETER_NTC_ADC_VREF_V    ADC reference voltage
+ * ADC full scale : from the ADC handle resolution (Init.Resolution) */
+#if !defined(RTE_COMPONENT_THERMOMETER_NTC_R25_OHM) || !defined(RTE_COMPONENT_THERMOMETER_NTC_BETA) ||            \
+    !defined(RTE_COMPONENT_THERMOMETER_NTC_SERIES_OHM) || !defined(RTE_COMPONENT_THERMOMETER_NTC_EXCITATION_V) || \
+    !defined(RTE_COMPONENT_THERMOMETER_NTC_ADC_VREF_V)
+#error "RTE_COMPONENT_THERMOMETER_NTC : define the NTC circuit (RTE_COMPONENT_THERMOMETER_NTC_xxx) in wd_board.h"
+#endif
+#define NTC_R25_OHM                 ((float)(RTE_COMPONENT_THERMOMETER_NTC_R25_OHM))
+#define NTC_BETA_25_85              ((float)(RTE_COMPONENT_THERMOMETER_NTC_BETA))
+#define NTC_T25_KELVIN              (298.15f)
+#define NTC_DIVIDER_R246_OHM        ((float)(RTE_COMPONENT_THERMOMETER_NTC_SERIES_OHM))
+#define NTC_DIVIDER_REF3V_VOLTAGE   ((float)(RTE_COMPONENT_THERMOMETER_NTC_EXCITATION_V))
+#define NTC_ADC_VREF_VOLTAGE        ((float)(RTE_COMPONENT_THERMOMETER_NTC_ADC_VREF_V))
 #define NTC_ADC_OVERSAMPLE_CNT  16         // 폴링 반복 평균 횟수
 #define NTC_ADC_POLL_TIMEOUT_MS 10
 
@@ -39,6 +45,30 @@ static float NTC_Convert_Voltage_To_Celsius(float v_node) {
     inv_t_kelvin = (1.0f / NTC_T25_KELVIN) + ((1.0f / NTC_BETA_25_85) * logf(r_ntc / NTC_R25_OHM));
 
     return ((1.0f / inv_t_kelvin) - 273.15f);
+}
+
+/* ADC full scale of the handle's resolution (2.x : 16 bit fixed) */
+static float NTC_ADC_Full_Scale(void) {
+    switch ((RTE_COMPONENT_THERMOMETER_NTC_ADC_HANDLE)->Init.Resolution) {
+#if defined(ADC_RESOLUTION_16B)
+    case ADC_RESOLUTION_16B:
+        return 65535.0f;
+#endif
+#if defined(ADC_RESOLUTION_14B)
+    case ADC_RESOLUTION_14B:
+        return 16383.0f;
+#endif
+#if defined(ADC_RESOLUTION_10B)
+    case ADC_RESOLUTION_10B:
+        return 1023.0f;
+#endif
+#if defined(ADC_RESOLUTION_8B)
+    case ADC_RESOLUTION_8B:
+        return 255.0f;
+#endif
+    default:
+        return 4095.0f; /* 12 bit */
+    }
 }
 
 static int32_t NTC_Read_ADC_Voltage(float *voltage) {
@@ -59,7 +89,7 @@ static int32_t NTC_Read_ADC_Voltage(float *voltage) {
     }
 
     *voltage = ((float)sum / (float)NTC_ADC_OVERSAMPLE_CNT) * NTC_ADC_VREF_VOLTAGE /
-               NTC_ADC_RESOLUTION_MAX;
+               NTC_ADC_Full_Scale();
 
     return (WD_CODE_OK);
 }

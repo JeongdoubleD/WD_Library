@@ -22,9 +22,6 @@
 #if !(WD_MCU_HAS_DWT)
 #error "WD core : the us time base (and soft SPI / I2C timing) needs the DWT cycle counter (Cortex-M3 or above)"
 #endif
-#if ((RTE_COMPONENT_ADC_AD4134) || (RTE_COMPONENT_ADC_ADS127)) && !(WD_MCU_FAMILY_H7)
-#error "RTE_COMPONENT_ADC_AD4134 / ADS127 : written for the STM32H7 SPI / DMA registers - set them to 0 on this MCU family"
-#endif
 #if (RTE_COMPONENT_SDRAM) && !(WD_MCU_FAMILY_H7)
 #error "RTE_COMPONENT_SDRAM : the IS42S32800G driver uses the STM32H7 FMC SDRAM controller and MDMA - set it to 0 on this MCU family"
 #endif
@@ -39,10 +36,8 @@
 #endif
 
 /* ----------------------------------------------------------------------------- drivers needed by components */
-#if ((RTE_COMPONENT_ADC_AD4134) || (RTE_COMPONENT_ADC_ADS127) || (RTE_COMPONENT_DDS) || \
-     (RTE_COMPONENT_DIGIPOT)) &&                                                        \
-    !(RTE_DRIVERS_SPI_SOFT)
-#error "RTE_COMPONENT_ADC_AD4134 / ADS127 / DDS / DIGIPOT need RTE_DRIVERS_SPI_SOFT = 1"
+#if ((RTE_COMPONENT_ADC_AD4134) || (RTE_COMPONENT_DDS) || (RTE_COMPONENT_DIGIPOT)) && !(RTE_DRIVERS_SPI_SOFT)
+#error "RTE_COMPONENT_ADC_AD4134 / DDS / DIGIPOT need RTE_DRIVERS_SPI_SOFT = 1 (register access)"
 #endif
 #if (RTE_COMPONENT_IO_EXPANDER_MCP23017) && !(RTE_DRIVERS_I2C_SOFT)
 #error "RTE_COMPONENT_IO_EXPANDER_MCP23017 needs RTE_DRIVERS_I2C_SOFT = 1"
@@ -54,9 +49,6 @@
 #endif
 
 /* ----------------------------------------------------------------------------- components */
-#if (RTE_COMPONENT_ADC_AD4134) && !(RTE_COMPONENT_DDS)
-#error "RTE_COMPONENT_ADC_AD4134 needs RTE_COMPONENT_DDS = 1 (AD9837 supplies the ADC master clock)"
-#endif
 #if (RTE_COMPONENT_NVM_NOR_FLASH) && (RTE_COMPONENT_NVM_NAND_FLASH)
 #error \
     "RTE_COMPONENT_NVM_NOR_FLASH and RTE_COMPONENT_NVM_NAND_FLASH share the QSPI port : enable only one"
@@ -77,9 +69,12 @@
 #if (RTE_SERVICE_NET_CAN) && !(RTE_COMPONENT_CAN)
 #error "RTE_SERVICE_NET_CAN needs RTE_COMPONENT_CAN = 1"
 #endif
-#if (RTE_COMPONENT_PROTOCOL_FACTORY) && !((RTE_SERVICE_NET_ETHERNET) || (RTE_SERVICE_NET_CAN))
+#if (RTE_COMPONENT_PROTOCOL_FACTORY) && !((RTE_SERVICE_NET_ETHERNET) || (RTE_SERVICE_NET_CAN) || (RTE_SERVICE_NET_SERIAL))
 #error \
-    "RTE_COMPONENT_PROTOCOL_FACTORY is a network protocol : it needs RTE_SERVICE_NET_ETHERNET or RTE_SERVICE_NET_CAN"
+    "RTE_COMPONENT_PROTOCOL_FACTORY is a network protocol : it needs RTE_SERVICE_NET_ETHERNET, RTE_SERVICE_NET_CAN or RTE_SERVICE_NET_SERIAL"
+#endif
+#if (RTE_SERVICE_NET_SERIAL) && !(RTE_PLATFORM_UART)
+#error "RTE_SERVICE_NET_SERIAL needs RTE_PLATFORM_UART = 1 (wd_uart channel)"
 #endif
 
 #endif /* WD_INCLUDE_WD_CONFIG_CHECK_H */

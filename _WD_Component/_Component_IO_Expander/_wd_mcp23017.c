@@ -15,6 +15,22 @@
 
 #define I2C_BAUDRATE_IO_EXPANDER 100000
 
+#ifndef RTE_COMPONENT_IO_EXPANDER_MCP23017_ADDRESS
+#define RTE_COMPONENT_IO_EXPANDER_MCP23017_ADDRESS 0x20
+#endif
+#ifndef RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRA
+#define RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRA 0xFF
+#endif
+#ifndef RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRB
+#define RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRB 0xFF
+#endif
+#ifndef RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOA
+#define RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOA 0x00
+#endif
+#ifndef RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOB
+#define RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOB 0x00
+#endif
+
 /***************************************************************************************************************************************************************
  **********  Soft I2C MCP23017
  **************************************************************************************************************************************************************/
@@ -160,7 +176,8 @@ static int32_t io_expander_mcp23017_power_control(wd_power_state_t state) {
         WD_PRINT_INFO(WD_MSG_DEBUG_LOG, "IO_Expander_MCP23017 PowerControl:WD_POWER_FULL");
         WD_CHECK(wd_softi2c_initialize(LOCAL_RES->Drv, wd_io_expander_mcp23017_callback));
         WD_CHECK(wd_softi2c_power_control(LOCAL_RES->Drv, WD_POWER_FULL));
-        WD_CHECK(wd_softi2c_control(LOCAL_RES->Drv, WD_I2C_SOFT_OWN_ADDRESS, MCP23017_ADDRESS));
+        WD_CHECK(wd_softi2c_control(LOCAL_RES->Drv, WD_I2C_SOFT_OWN_ADDRESS,
+                                    RTE_COMPONENT_IO_EXPANDER_MCP23017_ADDRESS));
         WD_CHECK(wd_softi2c_control(LOCAL_RES->Drv, WD_I2C_SOFT_BUS_SPEED, 500000));
         WD_CHECK(wd_softi2c_control(LOCAL_RES->Drv, WD_I2C_SOFT_ABORT_TRANSFER, 1));
 
@@ -177,39 +194,14 @@ static int32_t io_expander_mcp23017_power_control(wd_power_state_t state) {
     return (WD_CODE_OK);
 }
 
+/* control : chip pin (WD_MCP23017_PIN_A0 ~ B7), arg : 0 / 1 */
 static int32_t io_expander_mcp23017_control(uint32_t control, uint32_t arg) {
-    UNUSED(control);
-    UNUSED(arg);
-
-    bool _flag = (bool)arg;
-
-    switch (control & WD_EXPANDER_MCP23017_CONTROL_MSK) {
-    case WD_EXPANDER_MCP23017_PIN_LED1:
-    case WD_EXPANDER_MCP23017_PIN_LED2:
-    case WD_EXPANDER_MCP23017_PIN_LED3:
-    case WD_EXPANDER_MCP23017_PIN_LED4:
-    case WD_EXPANDER_MCP23017_PIN_LED5:
-    case WD_EXPANDER_MCP23017_PIN_LED6:
-    case WD_EXPANDER_MCP23017_PIN_LED7:
-    case WD_EXPANDER_MCP23017_PIN_LED8:
-        wd_mcp23017_pin_control(MCP23017_GPIOA,
-                                (uint8_t)(control & WD_EXPANDER_MCP23017_CONTROL_MSK), _flag);
-        break;
-    case WD_EXPANDER_MCP23017_PIN_SW_LOGIC:
-    case WD_EXPANDER_MCP23017_PIN_V_CTL:
-    case WD_EXPANDER_MCP23017_PIN_FET_DDS_CS:
-    case WD_EXPANDER_MCP23017_PIN_ADC_OSR2:
-    case WD_EXPANDER_MCP23017_PIN_MUX_A:
-    case WD_EXPANDER_MCP23017_PIN_MUX_B:
-    case WD_EXPANDER_MCP23017_CTRL_DC_PWR:
-        wd_mcp23017_pin_control(MCP23017_GPIOB,
-                                (uint8_t)(control & WD_EXPANDER_MCP23017_CONTROL_MSK), _flag);
-        break;
-    default:
-        WD_PRINT_INFO(WD_MSG_DEBUG_LOG, "Unhandled case: %d",
-                      (control & WD_EXPANDER_MCP23017_CONTROL_MSK));
-        break;
+    if (control >= (uint32_t)WD_MCP23017_PIN_COUNT) {
+        WD_PRINT_INFO(WD_MSG_DEBUG_LOG, "MCP23017 invalid pin : %u", (unsigned int)control);
+        return (WD_CODE_ERROR_PARAMETER);
     }
+    wd_mcp23017_write_pin(control, (arg != 0U));
+
     return (WD_CODE_OK);
 }
 
@@ -249,33 +241,12 @@ __USED wd_mcp23017_debug_io_expander_mcp23017_t wd_mcp23017_dbg_io_expander_mcp2
 /***************************************************************************************************************************************************************
  **********  MCP23017
  **************************************************************************************************************************************************************/
-// MCP23017 핀 구성 배열
-const wd_mcp23017_pin_config_t wd_mcp23017_pin_configs[] = {
-    [WD_EXPANDER_MCP23017_PIN_LED1] = {0x7F, 0x80},
-    [WD_EXPANDER_MCP23017_PIN_LED2] = {0xBF, 0x40},
-    [WD_EXPANDER_MCP23017_PIN_LED3] = {0xDF, 0x20},
-    [WD_EXPANDER_MCP23017_PIN_LED4] = {0xEF, 0x10},
-    [WD_EXPANDER_MCP23017_PIN_LED5] = {0xF7, 0x08},
-    [WD_EXPANDER_MCP23017_PIN_LED6] = {0xFB, 0x04},
-    [WD_EXPANDER_MCP23017_PIN_LED7] = {0xFD, 0x02},
-    [WD_EXPANDER_MCP23017_PIN_LED8] = {0xFE, 0x01},
-
-    [WD_EXPANDER_MCP23017_PIN_SW_LOGIC] = {0xFE, 0x01},
-    [WD_EXPANDER_MCP23017_PIN_V_CTL] = {0xFD, 0x02},
-    [WD_EXPANDER_MCP23017_PIN_FET_DDS_CS] = {0xFB, 0x04},
-    [WD_EXPANDER_MCP23017_PIN_ADC_OSR2] = {0xF7, 0x08},
-    [WD_EXPANDER_MCP23017_PIN_MUX_A] = {0xEF, 0x10},
-    [WD_EXPANDER_MCP23017_PIN_MUX_B] = {0xDF, 0x20},
-    [WD_EXPANDER_MCP23017_CTRL_DC_PWR] = {0xBF, 0x40},
-};
-
-
 void wd_mcp23017_init(void) {
-    wd_mcp23017_write_iodir(MCP23017_IODIRB, 0x00); // 출력으로 설정
-    wd_mcp23017_write_iodir(MCP23017_IODIRA, 0x00); // 출력으로 설정
-
-    wd_mcp23017_write_gpio(MCP23017_GPIOA, 0xFF); // 초기값 LED 전체 off
-    wd_mcp23017_write_gpio(MCP23017_GPIOB, 0x11); // 초기값 MUX 400mA
+    /* output latch first, then direction : outputs start at the board value */
+    wd_mcp23017_write_gpio(MCP23017_GPIOA, (uint8_t)(RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOA));
+    wd_mcp23017_write_gpio(MCP23017_GPIOB, (uint8_t)(RTE_COMPONENT_IO_EXPANDER_MCP23017_GPIOB));
+    wd_mcp23017_write_iodir(MCP23017_IODIRB, (uint8_t)(RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRB));
+    wd_mcp23017_write_iodir(MCP23017_IODIRA, (uint8_t)(RTE_COMPONENT_IO_EXPANDER_MCP23017_IODIRA));
 }
 
 
@@ -295,18 +266,6 @@ uint8_t wd_mcp23017_read_gpio(uint8_t reg) {
     return data;
 }
 
-void wd_mcp23017_pin_control(uint8_t _reg, uint8_t _pin, bool _flag) {
-    if (_pin < sizeof(wd_mcp23017_pin_configs) / sizeof(wd_mcp23017_pin_configs[0])) {
-        uint8_t mask = wd_mcp23017_pin_configs[_pin].mask;
-        uint8_t pin_value = _flag ? wd_mcp23017_pin_configs[_pin].pin_value : 0x00;
-        wd_mcp23017_set_pin(_reg, mask, pin_value);
-    } else {
-        // 예외 처리: 잘못된 핀 값
-        WD_PRINT_INFO(WD_MSG_DEBUG_LOG, "Invalid pin: %d", _pin);
-    }
-}
-
-
 // 특정 포트의 특정 핀 설정
 void wd_mcp23017_set_pin(uint8_t _reg, uint8_t s_value, uint8_t c_value) {
     // uint8_t reg = (_port == 1) ? MCP23017_GPIOA : MCP23017_GPIOB;
@@ -316,6 +275,26 @@ void wd_mcp23017_set_pin(uint8_t _reg, uint8_t s_value, uint8_t c_value) {
     current |= c_value; // 변경할값 쓰기
 
     wd_mcp23017_write_gpio(_reg, current);
+}
+
+/* one chip pin (WD_MCP23017_PIN_A0 ~ B7) : read-modify-write of its GPIO register */
+void wd_mcp23017_write_pin(uint32_t pin, bool on) {
+    uint8_t reg = (pin < 8U) ? MCP23017_GPIOA : MCP23017_GPIOB;
+    uint8_t bit = (uint8_t)(1U << (pin & 7U));
+
+    if (pin >= (uint32_t)WD_MCP23017_PIN_COUNT) {
+        return;
+    }
+    wd_mcp23017_set_pin(reg, (uint8_t)~bit, on ? bit : 0U);
+}
+
+bool wd_mcp23017_read_pin(uint32_t pin) {
+    uint8_t reg = (pin < 8U) ? MCP23017_GPIOA : MCP23017_GPIOB;
+
+    if (pin >= (uint32_t)WD_MCP23017_PIN_COUNT) {
+        return false;
+    }
+    return ((wd_mcp23017_read_gpio(reg) & (1U << (pin & 7U))) != 0U);
 }
 
 #endif //	#if RTE_COMPONENT_IO_EXPANDER_MCP23017

@@ -48,9 +48,13 @@ bool wd_core_is_valid_address(uint32_t address) {
 }
 
 /* ----------------------------------------------------------------------------- status report */
-__WEAK void wd_core_status_hook(wd_status_source_t source, wd_status_t status) {
+__WEAK void wd_core_status_user_hook(wd_status_source_t source, wd_status_t status) {
     UNUSED(source);
     UNUSED(status);
+}
+
+__WEAK void wd_core_status_hook(wd_status_source_t source, wd_status_t status) {
+    wd_core_status_user_hook(source, status);
 }
 
 /* ----------------------------------------------------------------------------- shared scratch buffer */

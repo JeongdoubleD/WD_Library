@@ -107,7 +107,9 @@ __USED static WDIF_SOCKET            * const __SOCKET = &Socket_Ethernet;
 #if 1 /// W6100 **********************************************************************************************************************************************{
 /**************************************************************************************************************************************************************/
 #if (RTE_COMPONENT_INTERFACE_ETHERNET_W6100)
+#if (RTE_COMPONENT_INTERFACE_ETHERNET_BUS == WD_ETH_BUS_SPI)
 #define SPI_HANDLE RTE_COMPONENT_INTERFACE_ETHERNET_DRIVER_HANDLE
+#endif
 
 // port->Info->Event 내부 비트플래그 (이 파일 안에서만 set/check/clear, 기존 ARM_USART_EVENT_* 와 동일한 값 유지)
 #define WD_USART_EVENT_RECEIVE_COMPLETE (1UL << 1)
@@ -150,6 +152,9 @@ void wd_eth_w6100_initialze(void) {
 #endif
     if ((WIZCHIP_READ(_CIDR_) != 0x61) || (WIZCHIP_READ(_VER_) != 0x46)) {
         WD_LOG_ERROR("W6100 SPI Error");
+        wd_core_status_hook(WD_STATUS_SOURCE_ETHERNET, WD_STATUS_ERROR);
+    } else {
+        wd_core_status_hook(WD_STATUS_SOURCE_ETHERNET, WD_STATUS_OK);
     }
 }
 
@@ -162,6 +167,7 @@ inline void wd_eth_disable_w6100_cs(void) {
     wd_gpio_write(RTE_PORT_W6100_CS, WD_GPIO_OFF);
 }
 
+#if (RTE_COMPONENT_INTERFACE_ETHERNET_BUS == WD_ETH_BUS_SPI)
 uint8_t wd_eth_w6100_spi_read_byte(void) {
     uint8_t tx = 0xFF;
     uint8_t rx = 0x00;
@@ -220,6 +226,7 @@ void wd_eth_w6100_spi_write_burst(uint8_t *pBuf, int16_t len) {
                       HAL_DMA_GetState(SPI_HANDLE->hdmatx) == HAL_DMA_STATE_RESET,
                   10000);
 }
+#endif /* WD_ETH_BUS_SPI */
 #else
 void W6100BusWriteByte(uint32_t addr, iodata_t data) {
     (*(volatile uint8_t *)(addr)) = data;
@@ -315,6 +322,65 @@ void W6100BusReadBurst(uint32_t addr, uint8_t *pBuf, uint32_t len, uint8_t addr_
 #endif
 }
 #endif // W6100 ***
+
+#if (RTE_COMPONENT_INTERFACE_ETHERNET_BUS == WD_ETH_BUS_SPI)
+void wd_eth_w6100_bus_init(void) {
+    // W6100 SPI (기본 SPI6) 는 CubeMX MX_SPIx_Init() 에서 이미 Master/8bit/CPOL0-CPHA0/MSB/NSS-Soft로 초기화됨
+    // (기존 CMSIS-Driver Initialize+PowerControl+Control과 동일한 설정) — 재확인 차 재적용
+    // 기존 CMSIS-Driver PowerControl(ARM_POWER_FULL)이 하던 SPI 레지스터 하드 리셋과 동일하게 재현
+    // (핸들의 SPI 인스턴스 기준, 계열별 RCC 리셋 : wd_mcu_spi_reset, 2.2.0)
+    wd_mcu_spi_reset(SPI_HANDLE->Instance);
+#if defined(SPI_MASTER_KEEP_IO_STATE_ENABLE) /* SPI with this option (H7) */
+    // 기존 CMSIS-Driver Control()이 Master 모드에서 항상 MasterKeepIOState=ENABLE로 강제 설정했음
+    // (CubeMX MX_SPI6_Init()은 DISABLE로 생성 — W6100 통신 안정성을 위해 기존 동작 그대로 유지)
+    SPI_HANDLE->Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_ENABLE;
+#endif
+
+    // CubeMX 정적 설정(PRESCALER_2, 즉 PCLK4/2)이 아니라, 기존 CMSIS-Driver Control()이
+    // RTE_COMPONENT_INTERFACE_ETHERNET_BAUDRATE(10MHz)를 넘지 않는 가장 빠른 분주비를
+    // 실제 SPI 커널클럭 기준으로 동적 계산해서 썼던 것과 동일하게 재현 (그렇지 않으면 W6100 통신 불가)
+    // (SPI 인스턴스의 클럭 : wd_mcu_spi_clock_hz, SPI6 = D3PCLK1 그대로, 2.2.0)
+    {
+        uint32_t __eth_spi_pclk = wd_mcu_spi_clock_hz(SPI_HANDLE->Instance);
+        uint32_t __eth_spi_val;
+
+        for (__eth_spi_val = 0U; __eth_spi_val < 7U; __eth_spi_val++) {
+            if (RTE_COMPONENT_INTERFACE_ETHERNET_BAUDRATE >=
+                (__eth_spi_pclk >> (__eth_spi_val + 1U))) {
+                break;
+            }
+        }
+
+        switch (__eth_spi_val) {
+        case 0:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_2;
+            break;
+        case 1:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
+            break;
+        case 2:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
+            break;
+        case 3:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
+            break;
+        case 4:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_32;
+            break;
+        case 5:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_64;
+            break;
+        case 6:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_128;
+            break;
+        default:
+            SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_256;
+            break;
+        }
+    }
+    HAL_SPI_Init(SPI_HANDLE);
+}
+#endif /* WD_ETH_BUS_SPI */
 
 inline void wd_eth_w6100_reset_assert(void) {
     wd_gpio_write(RTE_PORT_W6100_RESET, WD_GPIO_ON);
@@ -572,6 +638,13 @@ __WEAK bool wd_eth_user_net_info(wiz_NetInfo *net_info, uint16_t *port_app, uint
     UNUSED(port_app);
     UNUSED(port_debug);
     return false;
+}
+
+__WEAK void wd_eth_indicator_hook(wd_network_port_t *port, bool tx, bool rx, bool error) {
+    UNUSED(port);
+    UNUSED(tx);
+    UNUSED(rx);
+    UNUSED(error);
 }
 wd_eth_socket_t wd_eth_socket[WD_SOCKET_SIZE];
 
@@ -1092,60 +1165,7 @@ static int32_t LOCAL_PREFIX(Register)(wd_network_port_t *port) {
     osMessageQueueReset(port->Info->Msg_Queue);
 
     if (!Driver_Ethernet_Module_State) {
-        // W6100 SPI (기본 SPI6) 는 CubeMX MX_SPIx_Init() 에서 이미 Master/8bit/CPOL0-CPHA0/MSB/NSS-Soft로 초기화됨
-        // (기존 CMSIS-Driver Initialize+PowerControl+Control과 동일한 설정) — 재확인 차 재적용
-        // 기존 CMSIS-Driver PowerControl(ARM_POWER_FULL)이 하던 SPI 레지스터 하드 리셋과 동일하게 재현
-        // (핸들의 SPI 인스턴스 기준, 계열별 RCC 리셋 : wd_mcu_spi_reset, 2.2.0)
-        wd_mcu_spi_reset(SPI_HANDLE->Instance);
-#if defined(SPI_MASTER_KEEP_IO_STATE_ENABLE) /* SPI with this option (H7) */
-        // 기존 CMSIS-Driver Control()이 Master 모드에서 항상 MasterKeepIOState=ENABLE로 강제 설정했음
-        // (CubeMX MX_SPI6_Init()은 DISABLE로 생성 — W6100 통신 안정성을 위해 기존 동작 그대로 유지)
-        SPI_HANDLE->Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_ENABLE;
-#endif
-
-        // CubeMX 정적 설정(PRESCALER_2, 즉 PCLK4/2)이 아니라, 기존 CMSIS-Driver Control()이
-        // RTE_COMPONENT_INTERFACE_ETHERNET_BAUDRATE(10MHz)를 넘지 않는 가장 빠른 분주비를
-        // 실제 SPI 커널클럭 기준으로 동적 계산해서 썼던 것과 동일하게 재현 (그렇지 않으면 W6100 통신 불가)
-        // (SPI 인스턴스의 클럭 : wd_mcu_spi_clock_hz, SPI6 = D3PCLK1 그대로, 2.2.0)
-        {
-            uint32_t __eth_spi_pclk = wd_mcu_spi_clock_hz(SPI_HANDLE->Instance);
-            uint32_t __eth_spi_val;
-
-            for (__eth_spi_val = 0U; __eth_spi_val < 7U; __eth_spi_val++) {
-                if (RTE_COMPONENT_INTERFACE_ETHERNET_BAUDRATE >=
-                    (__eth_spi_pclk >> (__eth_spi_val + 1U))) {
-                    break;
-                }
-            }
-
-            switch (__eth_spi_val) {
-            case 0:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_2;
-                break;
-            case 1:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
-                break;
-            case 2:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
-                break;
-            case 3:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
-                break;
-            case 4:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_32;
-                break;
-            case 5:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_64;
-                break;
-            case 6:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_128;
-                break;
-            default:
-                SPI_HANDLE->Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_256;
-                break;
-            }
-        }
-        HAL_SPI_Init(SPI_HANDLE);
+        wd_eth_w6100_bus_init();
         wd_gpio_config(RTE_PORT_W6100_RESET, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
         wd_gpio_config(RTE_PORT_W6100_CS, WD_GPIO_FUNCTION_AUTO | WD_GPIO_OFF);
 
@@ -1600,6 +1620,13 @@ static void LOCAL_PREFIX(Process)(wd_network_port_t *port, uint32_t arg) {
     }
 
     wd_eth_data.Error(port);
+
+    if (port->Info->Status.Indicator_Tx || port->Info->Status.Indicator_Rx ||
+        port->Info->Status.Indicator_Error) {
+        wd_eth_indicator_hook(port, port->Info->Status.Indicator_Tx != 0U,
+                              port->Info->Status.Indicator_Rx != 0U,
+                              port->Info->Status.Indicator_Error != 0U);
+    }
 
     if (port->Info->Status.Indicator_Tx) {
         port->Info->Status.Indicator_Tx = false;

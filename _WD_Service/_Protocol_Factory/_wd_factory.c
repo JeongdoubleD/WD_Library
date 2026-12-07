@@ -813,9 +813,8 @@ static uint16_t ymodem_crc16(const uint8_t *buf, uint32_t len) {
 static uint8_t *ymodem_sdram_buf = (uint8_t *)0xD0000000;
 
 /*=== DMA 순환 버퍼 기반 Y-modem 수신 ===
- * DMA2가 UART8 RX 데이터를 RAM_D2에 자동 기록
- * CPU는 NDTR로 DMA write 위치를 추적, D-Cache 무효화 후 데이터 읽기
- * (DMA2는 D2 도메인만 접근 가능 → RAM_D2 사용) */
+ * factory UART 의 RX DMA 가 순환 버퍼(WD_SECTION_DMA)에 자동 기록
+ * CPU는 DMA 카운터로 write 위치를 추적, D-Cache 무효화 후 데이터 읽기 (캐시 없는 계열은 무효화 생략) */
 
 #define YMODEM_DMA_BUF_SIZE 4096
 #define YMODEM_BAUDRATE     921600UL
@@ -922,9 +921,8 @@ static int32_t ymodem_receive_packet(uint8_t *buf, uint32_t *payload_size) {
     ch = ymodem_getc(YMODEM_RX_TIMEOUT_MS);
     if (ch < 0) {
         WD_PRINT_INFO(WD_MSG_INFO_LOG,
-                      "[YMODEM-DBG] pkt getc timeout: HAL=%u ring=%u ISR=0x%08X\r\n",
+                      "[YMODEM-DBG] pkt getc timeout: HAL=%u ISR=0x%08X\r\n",
                       (unsigned int)(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->RxState,
-                      (unsigned int)WD_FACTORY_UART_SIZE(),
                       (unsigned int)(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->Instance->ISR);
         return YMODEM_ERR_TIMEOUT;
     }
@@ -991,12 +989,18 @@ int32_t wd_factory_receive_ymodem_firmware(void) {
     uint32_t session_done = 0;
     uint32_t file_done = 0;
     uint32_t debug_time;
+#if (RTE_PLATFORM_UART)
+    wd_uart_t *uart_channel;
+#endif
 
-    WD_PRINT_INFO(WD_MSG_INFO_LOG, "[YMODEM] Firmware OTA Update via UART channel %d (Y-Modem)",
-                  RTE_SERVICE_PROTOCOL_FACTORY_UART_CHANNEL);
+    WD_PRINT_INFO(WD_MSG_INFO_LOG, "[YMODEM] Firmware OTA Update via UART (Y-Modem)");
     WD_PRINT_INFO(WD_MSG_INFO_LOG, "[YMODEM] CRC-16, %lu baud", (unsigned long)YMODEM_BAUDRATE);
 
     /*--- factory UART 를 YMODEM_BAUDRATE + DMA 순환 수신 모드로 전환 ---*/
+#if (RTE_PLATFORM_UART)
+    uart_channel = wd_uart_find(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE); /* 같은 UART 의 채널 (콘솔 등) */
+    wd_uart_rx_pause(uart_channel);                                        /* NULL 이면 아무것도 안 함 */
+#endif
     HAL_UART_AbortReceive(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE); /* HAL IT 수신 중지 */
     (RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->Instance->CR1 &= ~USART_CR1_UE;
     s_ymodem_saved_brr = (RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->Instance->BRR;
@@ -1154,9 +1158,8 @@ int32_t wd_factory_receive_ymodem_firmware(void) {
         }
 
         /* 데이터 패킷 수신 루프 (seq #1 ~ ) */
-        WD_PRINT_INFO(WD_MSG_INFO_LOG, "[YMODEM-DBG] data loop start: HAL_state=%u ring_len=%u",
-                      (unsigned int)(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->RxState,
-                      (unsigned int)WD_FACTORY_UART_SIZE());
+        WD_PRINT_INFO(WD_MSG_INFO_LOG, "[YMODEM-DBG] data loop start: HAL_state=%u",
+                      (unsigned int)(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->RxState);
 
         while (!file_done) {
             ret = ymodem_receive_packet(pkt_buf, &payload_size);
@@ -1329,11 +1332,10 @@ ymodem_cleanup:
     (RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->Instance->ICR =
         USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
     (RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->Instance->CR1 |= USART_CR1_UE;
-    WD_FACTORY_UART_CLEAR();
     (RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE)->RxState = HAL_UART_STATE_READY;
-    HAL_UART_Receive_IT(RTE_SERVICE_PROTOCOL_FACTORY_UART_HANDLE,
-                        (uint8_t *)&WD_FACTORY_UART_RX_RING->temp,
-                        sizeof(WD_FACTORY_UART_RX_RING->temp));
+#if (RTE_PLATFORM_UART)
+    wd_uart_rx_resume(uart_channel); /* 채널이 있으면 링 비우고 인터럽트 수신 재개 */
+#endif
 
     if (ret != YMODEM_OK) {
         WD_PRINT_INFO(WD_MSG_INFO_LOG, "[YMODEM] Failed (error: %d)", (int)ret);

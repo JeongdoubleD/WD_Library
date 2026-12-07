@@ -11,7 +11,7 @@
 #ifndef WD_SERVICE_WD_FW_H
 #define WD_SERVICE_WD_FW_H
 
-#include "wd.h"
+#include "wd_core.h"
 
 #if 1 // 토글
 

@@ -11,6 +11,12 @@
 #ifndef WD_CORE_WD_TIME_H
 #define WD_CORE_WD_TIME_H
 
+/* RTC clock source when the RTC is (re)initialized (backup registers invalid) : RTE_PLATFORM_TIME_RTC_CLOCK in wd_board.h */
+#define WD_RTC_CLOCK_CUBEMX     0 /* the library does not touch the clock (CubeMX SystemClock_Config / HAL_RTC_MspInit) */
+#define WD_RTC_CLOCK_LSE        1 /* LSE crystal (2.x behaviour) */
+#define WD_RTC_CLOCK_LSE_BYPASS 2 /* external clock on OSC32_IN */
+#define WD_RTC_CLOCK_LSI        3
+
 #if defined(__cplusplus)
 extern "C" {
 #endif
@@ -30,7 +36,7 @@ extern "C" {
  **************************************************************************************************************************************************************/
 typedef uint64_t wd_time_cycle_t;
 extern clock_t wd_time_clock_ms;
-extern clock_t wd_time_run_time_clock_ms; //250702
+extern clock_t wd_time_run_time_clock_ms; /* deprecated (3.3.0) : not updated by the library, removed in 4.0 - keep it in the application */
 extern wd_time_cycle_t wd_time_clock_cycle;
 extern uint32_t wd_time_debug_time;
 extern uint32_t wd_time_debug_time_stamp;

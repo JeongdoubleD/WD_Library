@@ -2,7 +2,8 @@
  * Copyright (c) 2025-2026 DoubleD
  */
 /*************************** (C) COPYRIGHT DoubleD *****************************
- * @file    wd_memory_map.h   (TEMPLATE - copy into your project and edit)
+ * @file    wd_memory_map.h    (TEMPLATE - family neutral : copy into Core/_Config and fill in; every board value here is a placeholder.
+ *  Complete board examples : Boards/STM32H743XI_Ref (H7), Boards/STM32L496ZG_Generic (L4))
  * @brief   Memory map of the project : internal flash objects, NVM (external flash) layout
  *
  *  Required by WD_Library (do not remove, only move/resize):
@@ -13,6 +14,13 @@
  ******************************************************************************/
 #ifndef WD_CONFIG_WD_MEMORY_MAP_H
 #define WD_CONFIG_WD_MEMORY_MAP_H
+
+/* internal Flash erase unit of the family (MAP_ROM sector) : page (L4 ...) or sector (H7 ...) */
+#if defined(FLASH_PAGE_SIZE)
+#define WD_MAP_ROM_ERASE_UNIT FLASH_PAGE_SIZE
+#else
+#define WD_MAP_ROM_ERASE_UNIT FLASH_SECTOR_SIZE
+#endif
 
 
 /***************************************************************************************************************************************************************
@@ -32,91 +40,24 @@ typedef enum {
     MEMORY_ADDRESS_OPTION_MASK = 0x08000000,
     MEMORY_ADDRESS_MASK = 0x07FFFFFF,
 
-#if 1
-    /*--------------- Device ---------------*/
+    /*--------------- Device : sizes / addresses of the MCU (placeholders : example 1 MB Flash, RAM at 0x20000000) ---------------*/
     MEMORY_DEVICE_ROM_BASE = 0x08000000,
-    MEMORY_DEVICE_NVM_FLASH_BASE =
-        0xC0000000, //0xD0000000	                                                             ,//0xC0000000
-    MEMORY_DEVICE_NVM_SERIAL_EEPROM_BASE = 0xE0000000, //
-
-    MEMORY_DEVICE_ROM_SIZE = (2 * 1024 * 1024), // (1024 * 1024) // BANK2만 사용
-    MEMORY_DEVICE_ROM = MEMORY_DEVICE_ROM_BASE,
-    MEMORY_DEVICE_ROM_END = MEMORY_DEVICE_ROM + MEMORY_DEVICE_ROM_SIZE,
-
-    /*--------------- MAP_ROM (NOR/NAND 둘 다 비활성화 시 대체 저장소) : 플래시 마지막 섹터 128KB ---------------*/
-    /* STM32H743XIHX_FLASH.ld 의 USER_DATA 리전과 반드시 같은 값을 유지해야 함 */
-    MEMORY_DEVICE_ROM_USER_DATA_SIZE = (128 * 1024),
-    MEMORY_DEVICE_ROM_USER_DATA = MEMORY_DEVICE_ROM_END -
-        MEMORY_DEVICE_ROM_USER_DATA_SIZE, // 0x081E0000
-    MEMORY_DEVICE_ROM_USER_DATA_END = MEMORY_DEVICE_ROM_USER_DATA +
-        MEMORY_DEVICE_ROM_USER_DATA_SIZE,
-
-    MEMORY_DEVICE_RAM1_SIZE = 0x6000000, //0x40000
-    MEMORY_DEVICE_RAM1 = 0x24000000,
-    MEMORY_DEVICE_RAM1_END = MEMORY_DEVICE_RAM1 + MEMORY_DEVICE_RAM1_SIZE,
-
-    MEMORY_DEVICE_RAM2_SIZE = 0x800000, //0x10000
-    MEMORY_DEVICE_RAM2 = 0x30000000,
-    MEMORY_DEVICE_RAM2_END = MEMORY_DEVICE_RAM2 + MEMORY_DEVICE_RAM2_SIZE,
-
-    MEMORY_DEVICE_NVM_SERIAL_EEPROM_SIZE = (256 * 1024),
-    MEMORY_DEVICE_NVM_SERIAL_EEPROM = MEMORY_DEVICE_NVM_SERIAL_EEPROM_BASE,
-    MEMORY_DEVICE_NVM_SERIAL_EEPROM_END = MEMORY_DEVICE_NVM_SERIAL_EEPROM +
-        MEMORY_DEVICE_NVM_SERIAL_EEPROM_SIZE,
-
-    MEMORY_DEVICE_NVM_FLASH_SIZE = (256 * 1024 * 1024),
-    MEMORY_DEVICE_NVM_FLASH = MEMORY_DEVICE_NVM_FLASH_BASE,
-    MEMORY_DEVICE_NVM_FLASH_END = MEMORY_DEVICE_NVM_FLASH + MEMORY_DEVICE_NVM_FLASH_SIZE,
-
-    /*--------------- Object ---------------*/
-    MEMORY_OBJECT_FIRMWARE_HEADER_SIZE = 2048,
-
-    MEMORY_OBJECT_BOOTLOADER_SIZE = (256 * 1024), //(192 * 1024)
-    MEMORY_OBJECT_BOOTLOADER = MEMORY_DEVICE_ROM,
-    MEMORY_OBJECT_BOOTLOADER_END = MEMORY_OBJECT_BOOTLOADER +
-        MEMORY_OBJECT_BOOTLOADER_SIZE, //0x08000000 + 256kB
-
-    MEMORY_OBJECT_ROM_LIB_SIZE =
-        0, //(128 * 1024)                                                              , //( 32 * 1024)
-    MEMORY_OBJECT_ROM_LIB = MEMORY_OBJECT_BOOTLOADER_END,
-    MEMORY_OBJECT_ROM_LIB_END = MEMORY_OBJECT_ROM_LIB +
-        MEMORY_OBJECT_ROM_LIB_SIZE, //0x08000000 + 256kB + 128kB
-
-    MEMORY_OBJECT_ROM_DATA_SIZE =
-        0, //(128 * 1024)                                                              , //( 32 * 1024)
-    MEMORY_OBJECT_ROM_DATA = MEMORY_OBJECT_ROM_LIB_END,
-    MEMORY_OBJECT_ROM_DATA_END = MEMORY_OBJECT_ROM_DATA +
-        MEMORY_OBJECT_ROM_DATA_SIZE, //0x08000000 + 256kB + 128kB + 256kB
-
-    MEMORY_OBJECT_APPLICATION_SIZE = (512 * 1024), //(384 * 1024)
-    MEMORY_OBJECT_APPLICATION = MEMORY_OBJECT_ROM_DATA_END,
-    MEMORY_OBJECT_APPLICATION_END = MEMORY_OBJECT_APPLICATION +
-        MEMORY_OBJECT_APPLICATION_SIZE, //0x08000000 + 256kB + 128kB + 256kB + 512kB
-
-    /* 주의: 예전엔 MEMORY_OBJECT_APPLICATION_END(=0x080C0000)를 그대로 썼는데, 이 주소는 실제 링커 스크립트 기준
-   * 지금 돌아가는 앱 코드 한가운데라 안전하지 않음(MEMORY_OBJECT_ROM_DATA와 같은 종류의 문제).
-   * 플래시 마지막 섹터(MEMORY_DEVICE_ROM_USER_DATA) 바로 앞에 실제로 예약된 FACTORY_IMAGE 리전을 가리키도록 수정. */
-    MEMORY_OBJECT_APPLICATION_FACTORY_SIZE = (512 * 1024), //(384 * 1024)
-    MEMORY_OBJECT_APPLICATION_FACTORY = MEMORY_DEVICE_ROM_USER_DATA -
-        MEMORY_OBJECT_APPLICATION_FACTORY_SIZE, // 0x08160000
-    MEMORY_OBJECT_APPLICATION_FACTORY_END = MEMORY_OBJECT_APPLICATION_FACTORY +
-        MEMORY_OBJECT_APPLICATION_FACTORY_SIZE, // 0x081E0000 (USER_DATA 시작과 정확히 접함)
-
-    MEMORY_OBJECT_APPLICATION_DOWN_SIZE = (512 * 1024), //(288 * 1024)
-    MEMORY_OBJECT_APPLICATION_DOWN = MEMORY_DEVICE_NVM_FLASH_END -
-        MEMORY_OBJECT_APPLICATION_DOWN_SIZE,
-    MEMORY_OBJECT_APPLICATION_DOWN_END = MEMORY_OBJECT_APPLICATION_DOWN +
-        MEMORY_OBJECT_APPLICATION_DOWN_SIZE,
-#else
-    /*--------------- Device ---------------*/
-    MEMORY_DEVICE_ROM_BASE = 0x08000000,
-    MEMORY_DEVICE_NVM_FLASH_BASE = 0xC0000000,
-    MEMORY_DEVICE_NVM_SERIAL_EEPROM_BASE = 0xD0000000,
+    MEMORY_DEVICE_NVM_FLASH_BASE = 0xC0000000, /* MMU address space of the external NVM */
+    MEMORY_DEVICE_NVM_SERIAL_EEPROM_BASE = 0xE0000000,
 
     MEMORY_DEVICE_ROM_SIZE = (1024 * 1024),
     MEMORY_DEVICE_ROM = MEMORY_DEVICE_ROM_BASE,
     MEMORY_DEVICE_ROM_END = MEMORY_DEVICE_ROM + MEMORY_DEVICE_ROM_SIZE,
 
+    /*--------------- MAP_ROM (NOR/NAND 둘 다 비활성화 시 대체 저장소) : 플래시 마지막 16 KB, MAP_ROM = 첫 페이지 ---------------*/
+    /* 링커 스크립트의 USER_DATA 리전과 같은 값을 유지해야 함 */
+    MEMORY_DEVICE_ROM_USER_DATA_SIZE = (16 * 1024),
+    MEMORY_DEVICE_ROM_USER_DATA = MEMORY_DEVICE_ROM_END - MEMORY_DEVICE_ROM_USER_DATA_SIZE, // 0x080FC000
+    MEMORY_DEVICE_ROM_USER_DATA_END = MEMORY_DEVICE_ROM_USER_DATA + MEMORY_DEVICE_ROM_USER_DATA_SIZE,
+
+    /*--------------- RAM : MMU treats variables in RAM1 / RAM2 as RAM (memcpy). Keep the same address / size as the RAM
+     * regions of the linker script, otherwise wd_mmu_write() on a variable placed there does nothing.
+     * L4 (STM32L496) : SRAM2 is at 0x10000000 and also aliased at 0x20040000 - use the address the linker script uses ---------------*/
     MEMORY_DEVICE_RAM1_SIZE = 0x40000,
     MEMORY_DEVICE_RAM1 = 0x20000000,
     MEMORY_DEVICE_RAM1_END = MEMORY_DEVICE_RAM1 + MEMORY_DEVICE_RAM1_SIZE,
@@ -130,40 +71,37 @@ typedef enum {
     MEMORY_DEVICE_NVM_SERIAL_EEPROM_END = MEMORY_DEVICE_NVM_SERIAL_EEPROM +
         MEMORY_DEVICE_NVM_SERIAL_EEPROM_SIZE,
 
-    MEMORY_DEVICE_NVM_FLASH_SIZE = (2 * 1024 * 1024),
+    MEMORY_DEVICE_NVM_FLASH_SIZE = (256 * 1024 * 1024),
     MEMORY_DEVICE_NVM_FLASH = MEMORY_DEVICE_NVM_FLASH_BASE,
     MEMORY_DEVICE_NVM_FLASH_END = MEMORY_DEVICE_NVM_FLASH + MEMORY_DEVICE_NVM_FLASH_SIZE,
 
-    /*--------------- Object ---------------*/
-    MEMORY_OBJECT_FIRMWARE_HEADER_SIZE = 0,
+    /*--------------- Object : BL 64 KB | APP 480 KB | FACTORY 464 KB | USER_DATA 16 KB (page aligned) ---------------*/
+    MEMORY_OBJECT_FIRMWARE_HEADER_SIZE = 2048,
 
-    MEMORY_OBJECT_BOOTLOADER_SIZE = (0 * 1024),
+    MEMORY_OBJECT_BOOTLOADER_SIZE = (64 * 1024),
     MEMORY_OBJECT_BOOTLOADER = MEMORY_DEVICE_ROM,
-    MEMORY_OBJECT_BOOTLOADER_END = MEMORY_OBJECT_BOOTLOADER + MEMORY_OBJECT_BOOTLOADER_SIZE,
+    MEMORY_OBJECT_BOOTLOADER_END = MEMORY_OBJECT_BOOTLOADER + MEMORY_OBJECT_BOOTLOADER_SIZE, // 0x08010000
 
-    MEMORY_OBJECT_ROM_LIB_SIZE = (0 * 1024),
+    MEMORY_OBJECT_ROM_LIB_SIZE = 0,
     MEMORY_OBJECT_ROM_LIB = MEMORY_OBJECT_BOOTLOADER_END,
     MEMORY_OBJECT_ROM_LIB_END = MEMORY_OBJECT_ROM_LIB + MEMORY_OBJECT_ROM_LIB_SIZE,
 
-    MEMORY_OBJECT_ROM_DATA_SIZE = (32 * 1024),
-    MEMORY_OBJECT_ROM_DATA = MEMORY_DEVICE_ROM + (768 * 1024),
+    MEMORY_OBJECT_ROM_DATA_SIZE = 0,
+    MEMORY_OBJECT_ROM_DATA = MEMORY_OBJECT_ROM_LIB_END,
     MEMORY_OBJECT_ROM_DATA_END = MEMORY_OBJECT_ROM_DATA + MEMORY_OBJECT_ROM_DATA_SIZE,
 
-    MEMORY_OBJECT_APPLICATION_SIZE = (384 * 1024),
-    MEMORY_OBJECT_APPLICATION = MEMORY_DEVICE_ROM,
-    MEMORY_OBJECT_APPLICATION_END = MEMORY_OBJECT_APPLICATION + MEMORY_OBJECT_APPLICATION_SIZE,
+    MEMORY_OBJECT_APPLICATION_SIZE = (480 * 1024),
+    MEMORY_OBJECT_APPLICATION = MEMORY_OBJECT_ROM_DATA_END,
+    MEMORY_OBJECT_APPLICATION_END = MEMORY_OBJECT_APPLICATION + MEMORY_OBJECT_APPLICATION_SIZE, // 0x08088000
 
-    MEMORY_OBJECT_APPLICATION_DOWN_SIZE = (384 * 1024),
-    MEMORY_OBJECT_APPLICATION_DOWN = MEMORY_OBJECT_APPLICATION_END,
-    MEMORY_OBJECT_APPLICATION_DOWN_END = MEMORY_OBJECT_APPLICATION_DOWN +
-        MEMORY_OBJECT_APPLICATION_DOWN_SIZE,
-
-    MEMORY_OBJECT_APPLICATION_FACTORY_SIZE = (288 * 1024),
-    MEMORY_OBJECT_APPLICATION_FACTORY = MEMORY_DEVICE_NVM_FLASH_END -
-        MEMORY_OBJECT_APPLICATION_FACTORY_SIZE,
+    MEMORY_OBJECT_APPLICATION_FACTORY_SIZE = (464 * 1024),
+    MEMORY_OBJECT_APPLICATION_FACTORY = MEMORY_DEVICE_ROM_USER_DATA - MEMORY_OBJECT_APPLICATION_FACTORY_SIZE, // 0x08088000
     MEMORY_OBJECT_APPLICATION_FACTORY_END = MEMORY_OBJECT_APPLICATION_FACTORY +
-        MEMORY_OBJECT_APPLICATION_FACTORY_SIZE,
-#endif
+        MEMORY_OBJECT_APPLICATION_FACTORY_SIZE, // 0x080FC000 (USER_DATA 시작과 접함)
+
+    MEMORY_OBJECT_APPLICATION_DOWN_SIZE = (512 * 1024), /* download area in the external NVM */
+    MEMORY_OBJECT_APPLICATION_DOWN = MEMORY_DEVICE_NVM_FLASH_END - MEMORY_OBJECT_APPLICATION_DOWN_SIZE,
+    MEMORY_OBJECT_APPLICATION_DOWN_END = MEMORY_OBJECT_APPLICATION_DOWN + MEMORY_OBJECT_APPLICATION_DOWN_SIZE,
 } MEMORY_OBJECT;
 
 #define RTE_NVM_FLASH_128_KB_ERASE_BLOCK_SIZE (128 * 1024)
@@ -175,7 +113,7 @@ typedef enum {
 #endif
 
 /***************************************************************************************************************************************************************
- **********  ★ Internal Flash - ROM  (last sector 128KB, used only when NOR/NAND are both disabled)
+ **********  ★ Internal Flash - ROM  (one flash page = one internal flash driver sector, used only when NOR/NAND are both disabled)
  **************************************************************************************************************************************************************/
 /* __PACKED_STRUCT is required: Dummy_Sector_0 size is computed with plain sizeof() arithmetic. */
 #ifndef MAP_ROM_USER_AREA_SIZE
@@ -183,7 +121,7 @@ typedef enum {
 #endif
 
 typedef __PACKED_STRUCT {
-    /*--------------- Sector 0 : 0 ~ 0x20000 [Critical - 128 KB] ---------------*/
+    /*--------------- Page 0 of USER_DATA [Critical - one driver sector, CRC tail = last 4 bytes] ---------------*/
 #if (RTE_SERVICE_FIRMWARE)
     wd_firmware_t Firmware;
     uint32_t Firmware_crc;
@@ -193,7 +131,7 @@ typedef __PACKED_STRUCT {
 #if (MAP_ROM_USER_AREA_SIZE > 0)
     uint8_t User_Area[MAP_ROM_USER_AREA_SIZE]; /* application objects */
 #endif
-    uint8_t Dummy_Sector_0[FLASH_SECTOR_SIZE
+    uint8_t Dummy_Sector_0[WD_MAP_ROM_ERASE_UNIT
 #if (RTE_SERVICE_FIRMWARE)
                            - sizeof(wd_firmware_t) - sizeof(uint32_t)
 #endif

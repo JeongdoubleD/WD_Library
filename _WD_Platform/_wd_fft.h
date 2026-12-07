@@ -11,7 +11,7 @@
 #ifndef WD_PLATFORM_WD_FFT_H
 #define WD_PLATFORM_WD_FFT_H
 
-#include "wd.h"
+#include "wd_core.h"
 
 #if (RTE_PLATFORM_FFT)
 

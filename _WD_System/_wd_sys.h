@@ -7,7 +7,7 @@
  ******************************************************************************/
 
 /* umbrella header first (before the guard) : any include order expands in the umbrella order */
-#include "wd.h"
+#include "wd_core.h"
 
 #ifndef WD_SYSTEM_WD_SYS_H
 #define WD_SYSTEM_WD_SYS_H

@@ -15,7 +15,11 @@
 #undef LOCAL_PREFIX_NAME
 #define LOCAL_PREFIX_NAME "ETH"
 
+#if (RTE_COMPONENT_INTERFACE_ETHERNET_BUS == WD_ETH_BUS_SPI)
 #define SPI_HANDLE RTE_COMPONENT_INTERFACE_ETHERNET_DRIVER_HANDLE
+#else
+#define SPI_HANDLE NULL /* project bus (3.2.0) */
+#endif
 
 /////////APP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
