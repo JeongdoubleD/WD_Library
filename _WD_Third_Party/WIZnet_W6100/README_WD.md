@@ -27,10 +27,12 @@ The complete diff against upstream is in [wd_patches.diff](wd_patches.diff).
 | File | Content |
 |---|---|
 | `Port/_wd_w6100_port.h` | port macros used by WD-PATCH-1, `WD_CONF_W6100_WAIT_TIMEOUT_US` (0 = wait forever, upstream behaviour) |
-| `Port/_wd_w6100_port.c` | bounded wait using the core microsecond timer (`_PF_Time`), timeout message, `uint8_t IP_TYPE` (declared `extern` by `Internet/DNS/dns.c` and normally defined by the upstream example application) |
+| `Port/_wd_w6100_port.c` | bounded wait using the core microsecond timer (`_wd_time`), timeout message, `uint8_t IP_TYPE` (declared `extern` by `Internet/DNS/dns.c` and normally defined by the upstream example application) |
 
 The SPI callbacks, chip select and critical section are registered at run time by the Ethernet component
 (`_WD_Component/_Component_Ethernet`) with the upstream `reg_wizchip_*_cbfunc()` API, so no other port code is needed.
+With `RTE_COMPONENT_INTERFACE_ETHERNET_BUS WD_ETH_BUS_USER` the project provides the byte read / write functions
+(for example a USART in synchronous mode, see `_Doc/PORTING.md` section 3) and the component registers those instead.
 
 ## Changes compared with the previous WD copy (before v1.1)
 
