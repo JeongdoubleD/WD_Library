@@ -59,7 +59,7 @@ typedef enum {
     WD_PROTOCOL_Z_MODEM_STATE_END,
 
 #if defined(__ARMCC_VERSION) || defined(__GNUC__)
-    WD_PROTOCOL_Z_MODEM_STATE_ALL = (int)0xFFFFFFFF,
+    WD_PROTOCOL_Z_MODEM_STATE_ALL = 0x7FFFFFFF, /* forces a 32-bit enum */
 #elif defined(__ICCARM__)
     WD_PROTOCOL_Z_MODEM_STATE_ALL = 0xFFFFFFFF,
 #endif

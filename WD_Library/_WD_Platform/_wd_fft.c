@@ -25,9 +25,9 @@ static wd_fft_complex_t g_fft_W[WD_FFT_SIZE / 2];
 extern void wd_pf_fft_init(void) {
     /* 2. calculate W */
     /* Real and Imaginary part */
-    int n2 = WD_FFT_SIZE / 2;
+    int32_t n2 = WD_FFT_SIZE / 2;
     double t_val = (2.0 * M_PI) / WD_FFT_SIZE;
-    for (int ii = 0; ii < n2; ++ii) {
+    for (int32_t ii = 0; ii < n2; ++ii) {
         g_fft_W[ii].real = cos(t_val * ii);
         g_fft_W[ii].imaginary = -sin(t_val * ii);
     }
@@ -39,7 +39,7 @@ extern int wd_pf_fft_calc(int _size, double _input[]) {
     }
 
     //## 1. MakeComplex
-    for (int ii = 0; ii < _size; ++ii) {
+    for (int32_t ii = 0; ii < _size; ++ii) {
         wd_fft_fft_complexs[ii].real = _input[ii];
         wd_fft_fft_complexs[ii].imaginary = 0.0;
     }
@@ -47,11 +47,11 @@ extern int wd_pf_fft_calc(int _size, double _input[]) {
     /* 2. calculate W */
     //FFT_Init() 대체
     /* 3. shuffle input array index to calculate bottom-up style FFT */
-    int log2N = (int)log2(_size);
+    int32_t log2N = (int32_t)log2(_size);
     wd_fft_complex_t temp;
-    for (long n = 1; n < _size - 1; ++n) {
-        long m = 0; //reversed num of n
-        for (int i = 0; i < log2N; ++i) {
+    for (int32_t n = 1; n < _size - 1; ++n) {
+        int32_t m = 0; //reversed num of n
+        for (int32_t i = 0; i < log2N; ++i) {
             m |= ((n >> i) & 1) << (log2N - i - 1); //reverse the bits
         }
         if (n < m) { //exchange
@@ -62,15 +62,15 @@ extern int wd_pf_fft_calc(int _size, double _input[]) {
     }
 
     /* 4. execute fft */
-    for (int loop = 0; loop < log2N; ++loop) {
-        long regionSize = 1 << (loop + 1);    //if N=8: 2 -> 4 -> 8 */
-        long kJump = 1 << (log2N - loop - 1); //if N=8: 4 -> 2 -> 1 */
-        long half = regionSize >> 1;
-        for (register long i = 0; i < _size; i += regionSize) {
-            long blockEnd = i + half - 1;
-            long k = 0;
+    for (int32_t loop = 0; loop < log2N; ++loop) {
+        int32_t regionSize = 1 << (loop + 1);    //if N=8: 2 -> 4 -> 8 */
+        int32_t kJump = 1 << (log2N - loop - 1); //if N=8: 4 -> 2 -> 1 */
+        int32_t half = regionSize >> 1;
+        for (int32_t i = 0; i < _size; i += regionSize) {
+            int32_t blockEnd = i + half - 1;
+            int32_t k = 0;
             wd_fft_complex_t tv;
-            for (register long j = i; j <= blockEnd; ++j) { //j start from i */
+            for (int32_t j = i; j <= blockEnd; ++j) { //j start from i */
                 tv.real = g_fft_W[k].real * wd_fft_fft_complexs[j + half].real -
                           g_fft_W[k].imaginary * wd_fft_fft_complexs[j + half].imaginary;
                 tv.imaginary = g_fft_W[k].imaginary * wd_fft_fft_complexs[j + half].real +
@@ -89,7 +89,7 @@ extern int wd_pf_fft_calc(int _size, double _input[]) {
     }
 
     //## 5. magnitudes 계산
-    for (int ii = 0; ii < (_size / 2); ++ii) {
+    for (int32_t ii = 0; ii < (_size / 2); ++ii) {
         wd_fft_fft_magnitudes[ii] =
             (2.0 * sqrt(wd_fft_fft_complexs[ii].real * wd_fft_fft_complexs[ii].real +
                         wd_fft_fft_complexs[ii].imaginary * wd_fft_fft_complexs[ii].imaginary)) /

@@ -40,7 +40,7 @@ int32_t wd_net_protocol_parser(const void *port_ptr, uint8_t *head, uint8_t *tai
     wd_net_protocol_resources_t *protocol = (wd_net_protocol_resources_t *)port->Protocol;
     uint8_t *ptr = head;
     int32_t idx = 0;
-    int find_protocol = false;
+    bool find_protocol = false;
 
     UNUSED(protocol);
     UNUSED(head);

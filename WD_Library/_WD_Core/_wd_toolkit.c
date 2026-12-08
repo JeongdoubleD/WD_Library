@@ -690,8 +690,8 @@ uint16_t wd_toolkit_crc16_extension(void *ptr, uint32_t num, uint16_t *crc) {
 
 uint32_t wd_toolkit_crc32(void *ptr, uint32_t num) {
     unsigned char *p = (unsigned char *)ptr;
-    int j;
-    unsigned int crc, mask;
+    uint32_t j;
+    uint32_t crc, mask;
 
     crc = 0xFFFFFFFF;
 
@@ -707,8 +707,8 @@ uint32_t wd_toolkit_crc32(void *ptr, uint32_t num) {
 
     do {
         crc = crc ^ (*p++);
-        for (j = 7; j >= 0; j--) { // Do eight times.
-            mask = -(crc & 1);
+        for (j = 0; j < 8U; j++) { // Do eight times.
+            mask = 0U - (crc & 1U);
             crc = (crc >> 1) ^ (0xEDB88320 & mask);
         }
     } while (--num);
@@ -719,8 +719,8 @@ uint32_t wd_toolkit_crc32(void *ptr, uint32_t num) {
 
 uint32_t wd_toolkit_crc32_extension(void *ptr, uint32_t num, uint32_t *crc) {
     unsigned char *p = (unsigned char *)ptr;
-    int j;
-    unsigned int mask;
+    uint32_t j;
+    uint32_t mask;
 
     if ((num != 0U) && ((wd_core_is_valid_address((uint32_t)p) == false) ||
                         (wd_core_is_valid_address((uint32_t)p + num - 1U) == false))) {
@@ -734,8 +734,8 @@ uint32_t wd_toolkit_crc32_extension(void *ptr, uint32_t num, uint32_t *crc) {
 
     do {
         (*crc) = (*crc) ^ (*p++);
-        for (j = 7; j >= 0; j--) { // Do eight times.
-            mask = -((*crc) & 1);
+        for (j = 0; j < 8U; j++) { // Do eight times.
+            mask = 0U - ((*crc) & 1U);
             (*crc) = ((*crc) >> 1) ^ (0xEDB88320 & mask);
         }
     } while (--num);
@@ -910,10 +910,10 @@ uint32_t wd_toolkit_ascii_to_hex(void *hex, void *ascii, uint32_t num_ascii) {
 }
 
 uint32_t wd_toolkit_hex_to_ascii(void *ascii, void *hex, uint32_t num_hex) {
-    int i;
+    uint32_t i;
     uint16_t idx = 0;
 
-    for (i = 0; i < (int)num_hex; i++) {
+    for (i = 0; i < num_hex; i++) {
         idx = (uint16_t)(idx + snprintf(((char *)(ascii)) + idx, 3U, "%02X",
                                         (unsigned int)((const uint8_t *)(hex))[i]));
     }
@@ -921,11 +921,11 @@ uint32_t wd_toolkit_hex_to_ascii(void *ascii, void *hex, uint32_t num_hex) {
 }
 
 int32_t wd_toolkit_memcmp_hex_ascii(const void *hex, void *ascii, size_t len_ascii) {
-    int i;
+    size_t i;
     uint16_t idx = 0;
     uint8_t hex_data;
 
-    for (i = 0; i < (int)len_ascii; i += 2) {
+    for (i = 0; i < len_ascii; i += 2U) {
         if (wd_toolkit_ascii_to_hex(&hex_data, (uint8_t *)(ascii) + i, 2) != 1) {
             WD_LOG_ERROR();
         }

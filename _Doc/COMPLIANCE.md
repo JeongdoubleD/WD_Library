@@ -39,7 +39,7 @@
 | GEN-M-001 언어 프로파일 | 적용 (DEV-WD-001) | 빌드 옵션 문서 |
 | GEN-M-002 경고 0 | 적용 (목표 옵션 + `-Werror`, H7 / L4 지원 구성 전체) | `wd_build_check.sh --strict --werror`, `wd_config_matrix.sh --strict --werror` |
 | GEN-M-003 미정의 동작 | 적용 (`_X`/`__x` 0, 파일 범위 `_소문자` 0, 예외 DEV-WD-005) | 스캔 스크립트, nm, 컴파일러 경고, 리뷰 |
-| GEN-M-004 고정폭 정수 | **미완료** : plain `int` 다수 (printf `%d`, 콜백 시그니처와 연쇄). 문자 데이터의 `char` 는 허용 | 스크립트 검사, 리뷰 |
+| GEN-M-004 고정폭 정수 | 적용 (3.3.1) : 함수 안은 고정폭. 표준·툴체인 자리는 DEV-WD-008. **남은 것** : 공개 API 의 `int` (6장, 4.0 예정). 문자 데이터의 `char` 는 허용 | 스크립트 검사, 리뷰 |
 | GEN-M-005~007 변환·리터럴·시프트 | 적용 | `-Wconversion` 계열 |
 | GEN-M-008 부작용 | 적용 | 리뷰 |
 | GEN-M-009 불리언 조건 | 적용 | 리뷰 (도구 미보유) |
@@ -87,6 +87,7 @@
 | DEV-WD-003 | GEN-M-020 | 드라이버 정의용 보조 매크로 (`LOCAL_RES`, `LOCAL_DRV` 등) | CMSIS-Driver 형식의 반복 정의 축약 | 해당 .c 파일 안에서만 정의·사용 |
 | DEV-WD-004 | GEN-M-014 | 메모리 맵 주소 ↔ 포인터 (`MAP`, MMU 객체 주소) | NVM/Flash 주소 기반 저장 구조 | `uintptr_t` 사용, MMU·메모리맵 모듈에 한정 |
 | DEV-WD-005 | GEN-M-003 | `_wd_print.c` 의 `__read` / `__write` | 툴체인(IAR / newlib) 저수준 입출력 훅 이름이라 바꿀 수 없음 | 해당 두 함수에 한정 |
+| DEV-WD-008 | GEN-M-004 | printf 계열 반환형·함수 타입 (`wd_print_printx`, `snprintx`, `wd_printx_t` ...), `putchar` / `getchar` 형 입출력 hook, `__write` / `__read` / `_sys_write`, FreeRTOS `getRunTimeCounterValue`, `strtoul` 의 `base`, printf `%d` / `%u` / `%lu` 인자 형변환, `rand()`, 내부 printf 구현 (mbed minimal-printf), no-OS AD4134 출력 프레임 표, CLI (U-Boot) 의 `argc` / 명령 반환 | C 표준·툴체인·원본 코드가 정한 타입 | 해당 자리에 한정, 새 코드의 내부 변수는 고정폭 |
 | DEV-WD-007 | GEN-M-002 | `_wd_eth.c` 의 WIZnet 레지스터 매크로 `setSn_CR()` 호출 1곳 | 매크로 안의 정수 연산이 부호 변환 경고를 냄 (서드파티 매크로, 수정 불가) | 해당 줄만 `#pragma GCC diagnostic` push/ignored/pop |
 
 편차 추가 시 이 표에 ID, 대상(파일/함수), 사유, 완화, 적용 버전을 기록한다.
@@ -98,7 +99,7 @@
 | `_wd_mmu.c` `wd_mmu_validation()` | 시험 코드(`API_VALIDATION`, 현재 0 이라 컴파일 안 됨)가 NOR 상수(`RTE_NVM_NOR_FLASH_*`)와 `wd_global.Shared.API_Validation` 를 직접 사용. 활성화 시 연결된 블록 디바이스의 Capabilities 기준으로 수정 필요 | 이식성 |
 | `MAP_ROM` (`wd_memory_map.h`) | `RTE_SERVICE_FIRMWARE=0` 이면 내부 Flash 대체 저장소의 Environment 위치가 앞당겨짐 (설정이 다른 빌드 간 데이터 비호환). NVM 맵은 구성과 무관하게 같은 위치 | - |
 | L4 계열 (`_wd_iflash_l4.c`, `_wd_can_bxcan.c`, `Boards/STM32L496ZG_Generic`) | 빌드·설정 조합·모듈 단독 검사, L4 제품 보드 (STM32L496ZG) 에서 3.3.0 시험 : 부팅·UART 콘솔, 내부 Flash (펌웨어 갱신, Factory 설치·복구, Environment), NOR (XT25F16B), bxCAN, W6100 Ethernet, Soft SPI (AD4134 / AD9837 / AD5235). `Boards/STM32L496ZG_Generic` 설정 자체는 실제 보드가 없어 빌드로만 검증 | 이식성 |
-| 전체 | plain `int` 다수 (GEN-M-004) | GEN-M-004 |
+| 공개 API | `int` 가 남은 공개 API (호환이 깨져 4.0 에서 바꿈) : `wd_print_level`, `wd_gpio_st_pin_t`, `wd_gcd` / `wd_lcm`, `wd_toolkit_crc16_modbus` / `_verify` / `_append` 의 시작·길이, `wd_toolkit_crc16_ccitt_verify` 반환, `wd_pf_fft_calc`, `wd_ad5235_resistance_int`, `wd_softi2c` `Acnt`, `wd_env_t` `Console_Level` / `firmware_update_flag` (크기 같음, 저장 형식 그대로) | GEN-M-004 |
 
 ## 7. 검증 방법과 한계
 

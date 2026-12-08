@@ -2,6 +2,33 @@
 
 형식 : [Added] 추가 / [Changed] 변경 / [Fixed] 버그 수정 / [Removed] 제거 / [Config] 프로젝트 설정 파일 영향
 
+## [3.3.2] - 2026-12-08
+
+콘솔 표시 수정. **3.3.1 과 호환된다** : 공개 API · 동작 · 저장값은 그대로, 콘솔 출력만 바뀐다 (프로젝트 할 일 없음, subtree pull 만).
+
+### Fixed
+- `wd_sys_firmware_build_time` (부팅 배너 · `info` 의 빌드 시각) : `__TIMESTAMP__` (소스 파일 수정 시각, 즉 subtree 를 받은 시각) → `__DATE__ " " __TIME__` (빌드 시각).
+  형식이 `Mon Dec 07 15:50:23 2026` 에서 `Dec  8 2026 09:52:11` 로 바뀐다. `_wd_sys.c` 가 다시 컴파일될 때 갱신되므로 증분 빌드에서는 옛 값이 남을 수 있다 (클린 빌드, 또는 pre-build 단계에서 `_wd_sys.c` touch)
+- 로그 경과 시간 `[+초]` : DWT us 값이 한 바퀴 (`0xFFFFFFFF` / 코어 MHz, 480 MHz 에서 8.9 s) 돈 간격 (8.9 ~ 50 s) 이나
+  다른 코드가 `DWT->CYCCNT` 를 0 으로 만든 뒤에 틀린 값 (예 : 실제 0.6 s 가 `[+8.902581]`) 이 나오던 것.
+  OS ms 클럭이 돌기 시작한 뒤에는 us 값이 ms 값과 2 ms 안으로 맞고 4 s 이하일 때만 us 값을 쓰고, 아니면 ms 값을 찍는다
+
+## [3.3.1] - 2026-12-07
+
+코딩 규칙 GEN-M-004 (고정폭 정수) 정리. **3.3.0 과 호환된다** : 공개 API 는 바뀌지 않는다 (프로젝트 할 일 없음, subtree pull 만).
+
+### Changed
+- 함수 안의 plain `int` / `long` / `unsigned int` 를 고정폭 정수로 (`uint32_t`, `int32_t`, `size_t`) : 반복문 카운터, 크기·개수 변수.
+  `_wd_time.c` (대기, 타이머 인스턴스), `_wd_toolkit.c` (CRC32 계산, hex 변환), `_wd_fft.c`, `_wd_mmu.c` (다중 객체 읽기·쓰기),
+  `_wd_fw.c` (헤더 복호), `_wd_sched.c`, `_wd_print.c` (프레임 출력). 계산 결과는 같다 (CRC32 는 같은 8 번 반복, 같은 마스크)
+- `_wd_net.c` 프로토콜 찾기 변수 `int` → `bool`, Protocol_Factory CRC-16 표 `unsigned short` → `uint16_t`
+- 표준·툴체인이 `int` 를 정한 자리 (printf 계열 반환, `putchar` / `getchar`, `__write` / `__read` / `_sys_write`, `strtoul` 의 `base`,
+  printf `%d` / `%u` 인자 형변환, CLI 의 `argc`) 는 편차 DEV-WD-008 로 `int` 유지 (`_Doc/COMPLIANCE.md`)
+
+### Fixed
+- `WD_PROTOCOL_Z_MODEM_STATE_ALL` (GCC) : `(int)0xFFFFFFFF` (범위 밖 변환, 결과가 구현 정의) → `0x7FFFFFFF` (32 bit 열거형 고정용, 쓰는 곳 없음)
+- `wd_net_can` 통계 로그 : `%u` 에 `unsigned long` 을 넘기던 형식 불일치 → `%lu`
+
 ## [3.3.0] - 2026-12-03
 
 L4 (STM32L496) 프로젝트 전환 중 요청 (R11 ~ R13, R16) 반영. **3.2.1 과 호환된다** : hook 을 쓰지 않는 프로젝트는 할 일이 없다.

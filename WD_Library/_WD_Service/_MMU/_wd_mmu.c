@@ -269,7 +269,7 @@ int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
     uint32_t argument;
     int32_t ret[WD_MMU_OBJECT_SIZE];
     /* only objects 0 .. Object_Size-1 are read, compared and masked (3.2.1, 102 R10) */
-    int n = (object->Object_Size < WD_MMU_OBJECT_SIZE) ? (int)object->Object_Size : (int)WD_MMU_OBJECT_SIZE;
+    uint32_t n = (object->Object_Size < WD_MMU_OBJECT_SIZE) ? (uint32_t)object->Object_Size : (uint32_t)WD_MMU_OBJECT_SIZE;
     uint8_t used = (uint8_t)((1U << n) - 1U);
 
     argument = arg & (WD_MMU_COMMAND_MSK | WD_MMU_ARGUMENT_MSK);
@@ -281,8 +281,8 @@ int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
 #endif
     }
     {
-        int i;
-        for (i = n; i < (int)WD_MMU_OBJECT_SIZE; i++) {
+        uint32_t i;
+        for (i = n; i < WD_MMU_OBJECT_SIZE; i++) {
             ret[i] = WD_CODE_ARGUMENT_UNMATCH; /* not read : never compared or copied */
         }
         for (i = 0; i < n; i++) {
@@ -384,7 +384,7 @@ int32_t wd_mmu_read_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
     }
 
     {
-        int i;
+        uint32_t i;
         for (i = 0; i < n; i++) {
             if (ret[i] < 0) {
                 object->Mask |= (uint8_t)(1U << i);
@@ -420,9 +420,9 @@ int32_t wd_mmu_write_multi(uint32_t arg, wd_mmu_multi_object_t *object) {
     }
 
     {
-        int i;
-        for (i = 0; (i < object->Object_Size) && (i < (int)WD_MMU_OBJECT_SIZE); i++) {
-            if (object->Mask & (1 << i)) {
+        uint32_t i;
+        for (i = 0; (i < object->Object_Size) && (i < WD_MMU_OBJECT_SIZE); i++) {
+            if (object->Mask & (1U << i)) {
                 ret[i] = wd_mmu_access(object->Object[i], object->Data, object->Num,
                                        WD_MMU_OBJECT_AUTO | argument);
 
@@ -819,7 +819,7 @@ void wd_mmu_validation(void) {
                       sizeof(api_validation->R_buf), WD_MMU_COMMAND_READ);
         if (memcmp(api_validation->R_buf, api_validation->A_buf, sizeof(api_validation->R_buf))) {
             {
-                int t;
+                uint32_t t;
                 for (t = 0; t < sizeof(api_validation->R_buf); t++) {
                     if (api_validation->R_buf[t] != api_validation->A_buf[t]) {
                         __NOP();

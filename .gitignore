@@ -19,3 +19,6 @@ Release/
 # build check output
 _build_check/
 
+
+# team requests / replies / test requests : exchanged in this folder, not tracked
+/_Exchange/
