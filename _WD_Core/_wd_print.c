@@ -433,12 +433,17 @@ int wd_print_pre_control(uint32_t control, wd_printx_t printx_func) {
         struct tm date_time;
         uint32_t sub_second = 0;
         struct DEBUG_TIME_WD_MSG_TIME *msg_time;
+        bool ms_running;
+        bool us_valid;
 
         if (printx_func == &printf) {
             msg_time = &Console_MSG_Time;
         } else {
             msg_time = &Terminal_MSG_Time;
         }
+
+        /* the ms clock advances only in the OS tick hook : 0 at the previous message = not running yet */
+        ms_running = (msg_time->Time_Stamp_ms != 0U);
 
         msg_time->Time = wd_time_calc_us(&msg_time->Time_Stamp);
         msg_time->Time_Stamp = wd_time_get_us();
@@ -491,11 +496,23 @@ int wd_print_pre_control(uint32_t control, wd_printx_t printx_func) {
                     date_time.tm_mday);
         printx_func("%02d:%02d:%02d.%06d] ", date_time.tm_hour, date_time.tm_min, date_time.tm_sec,
                     sub_second);
-        if (msg_time->Time_ms > 50000) {
-            printx_func("[+%d.%06d] ", msg_time->Time_ms / 1000,
-                        (msg_time->Time_ms % 1000) * 1000 + msg_time->Time % 1000);
+        /* elapsed time : the DWT us value wraps every 0xFFFFFFFF / core MHz (8.9 s at 480 MHz) and is
+           wrong after something else writes DWT->CYCCNT. Once the ms clock runs, the us value is used
+           only when it matches the ms value (2 ms margin), otherwise the ms value is printed */
+        if (ms_running) {
+            uint32_t us_as_ms = msg_time->Time / 1000U;
+            uint32_t diff_ms = (us_as_ms > msg_time->Time_ms) ? (us_as_ms - msg_time->Time_ms)
+                                                              : (msg_time->Time_ms - us_as_ms);
+            us_valid = (msg_time->Time_ms <= 4000U) && (diff_ms <= 2U);
         } else {
-            printx_func("[+%d.%06d] ", msg_time->Time / 1000000, msg_time->Time % 1000000);
+            us_valid = (msg_time->Time_ms <= 50000U);
+        }
+
+        if (us_valid) {
+            printx_func("[+%d.%06d] ", (int)(msg_time->Time / 1000000U), (int)(msg_time->Time % 1000000U));
+        } else {
+            printx_func("[+%d.%06d] ", (int)(msg_time->Time_ms / 1000U),
+                        (int)((msg_time->Time_ms % 1000U) * 1000U));
         }
     }
 
@@ -660,8 +677,8 @@ int wd_print_function(uint32_t control, wd_printx_t printx_func, const char *fmt
         printx_func("%d] : ", frame_num);
 
         if (frame_ptr != 0) {
-            int i;
-            for (i = 0; i < (int)frame_num; i++) {
+            uint32_t i;
+            for (i = 0; i < frame_num; i++) {
                 if ((frame_type & WD_NET_ARGUMENT_MSK) == WD_NET_OPTION_ASCII) {
                     if (isprint((int)(((char *)frame_ptr)[i])) != 0) {
                         printx_func("%c", ((char *)frame_ptr)[i]);
@@ -691,8 +708,8 @@ int wd_print_function(uint32_t control, wd_printx_t printx_func, const char *fmt
         printx_func(" [%u] : ", frame_num);
 
         if (frame_ptr != 0) {
-            int i;
-            for (i = 0; i < (int)frame_num; i++) {
+            uint32_t i;
+            for (i = 0; i < frame_num; i++) {
                 printx_func("%02X", ((uint8_t *)frame_ptr)[i]);
             }
         }

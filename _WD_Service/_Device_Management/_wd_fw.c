@@ -134,9 +134,9 @@ int32_t wd_fw_check_image(wd_firmware_header_t *header, uint32_t addr, uint32_t 
     }
 
     {
-        int i;
+        uint32_t i;
         uint8_t *data = (uint8_t *)header;
-        for (i = 0; i < (int)sizeof(wd_firmware_header_t); i++) {
+        for (i = 0; i < sizeof(wd_firmware_header_t); i++) {
             data[i] ^= 0xFF;
         }
     }

@@ -13,14 +13,14 @@
 
 #if 1 // 토글
 
-static int Timer_Cnt = 0;
+static uint32_t Timer_Cnt = 0;
 
 void wd_sched_tick(void) {
 #if 1 /// Software Timer ***************************************************{
     if (wd_reg_timer->Tick) {
         wd_reg_timer->Tick = false;
 
-        Timer_Cnt += 50;
+        Timer_Cnt += 50U;
 
 #if 0
     if(wd_time_read(&wd_time_time) == WD_CODE_PROCESSED)
@@ -99,7 +99,7 @@ void wd_sched_tick(void) {
 
 #if 1 /// Scheduler ********************************************************{
     {
-        int i;
+        uint32_t i;
         wd_reg_timer_t *timer;
 
         for (i = 0; i < RTE_RTOS_THREAD_NUMBER; i++) {

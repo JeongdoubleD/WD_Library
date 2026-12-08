@@ -78,9 +78,9 @@ void wd_time_wait_ms(uint32_t ms) {
     } else
 #endif
     {
-        int i;
+        uint32_t i;
         clock_t clk_cycle_start;
-        int sec = (int)(ms / 1000);
+        uint32_t sec = ms / 1000U;
         ms %= 1000;
 
         if (sec) {
@@ -654,7 +654,7 @@ static int32_t Timer_Driver_Attach(wd_time_timer_instance_t *instance) {
     uint32_t instance_idx = 0xFFFFFFFF;
     uint32_t set_time_us = 0;
     uint32_t elapse_time_us, remain_time_us, counter;
-    int i;
+    uint32_t i;
 
     if (instance == NULL) {
         return (WD_CODE_ERROR_PARAMETER);
@@ -687,9 +687,9 @@ static int32_t Timer_Driver_Attach(wd_time_timer_instance_t *instance) {
 
     if (!WD_RANGE(&wd_drv_timer->Res->Instance[0], instance,
                   &wd_drv_timer->Res->Instance[WD_ARRAY_SIZE(wd_drv_timer->Res->Instance) - 1U])) {
-        for (i = 0; i < (int)WD_ARRAY_SIZE(wd_drv_timer->Res->Instance); i++) {
+        for (i = 0; i < WD_ARRAY_SIZE(wd_drv_timer->Res->Instance); i++) {
             if (wd_drv_timer->Res->Instance[i].Status == WDIF_TIMER_STATUS_DISABLE) {
-                instance_idx = (uint32_t)i;
+                instance_idx = i;
                 break;
             }
         }
@@ -781,13 +781,13 @@ void wd_time_timer_driver_handler(void) {
     uint32_t instance_number = wd_drv_timer->Res->Num_Instance;
     uint32_t instance_count = 0;
     uint32_t elapsed_time_us = wd_drv_timer->Res->Set_Time_us + wd_drv_timer->Res->Elapsed_Time_us;
-    int i;
+    uint32_t i;
 
     wd_drv_timer->Res->Set_Time_us = 0;
     wd_drv_timer->Res->Elapsed_Time_us = 0;
 
     if (wd_drv_timer->Res->Num_Instance) {
-        for (i = 0; i < (int)WD_ARRAY_SIZE(wd_drv_timer->Res->Instance); i++) {
+        for (i = 0; i < WD_ARRAY_SIZE(wd_drv_timer->Res->Instance); i++) {
             if (wd_drv_timer->Res->Instance[i].Status != WDIF_TIMER_STATUS_DISABLE) {
                 if (wd_drv_timer->Res->Instance[i].Remain_Time_us <= elapsed_time_us) {
                     if (wd_drv_timer->Res->Instance[i].Ops.Flag != NULL) {

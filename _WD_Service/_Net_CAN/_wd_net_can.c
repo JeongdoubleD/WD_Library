@@ -124,7 +124,7 @@ void wd_net_can_close(void) {
 
 void wd_net_can_report(void) {
     /* 필요하다면 CAN 상태/통계 출력 */
-    WD_LOG_INFO("Net_CAN: Tx[%u] Rx[%u] Err[%u]", (unsigned long)Net_CAN.Drv_Info_Private.TxCount,
+    WD_LOG_INFO("Net_CAN: Tx[%lu] Rx[%lu] Err[%lu]", (unsigned long)Net_CAN.Drv_Info_Private.TxCount,
                 (unsigned long)Net_CAN.Drv_Info_Private.RxCount,
                 (unsigned long)Net_CAN.Drv_Info_Private.ErrorCount);
 }

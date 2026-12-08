@@ -9,7 +9,10 @@
 #include "wd.h"
 
 /* ------------------------------------------------------------------------(Global variable) */
-const uint8_t wd_sys_firmware_build_time[] = __TIMESTAMP__;
+/* build time of this file ("Mmm dd yyyy hh:mm:ss"). __TIMESTAMP__ would give the file modification
+   time (subtree checkout time). Refreshed when this file is compiled : clean build, or touch it in a
+   pre-build step */
+const uint8_t wd_sys_firmware_build_time[] = __DATE__ " " __TIME__;
 int32_t wd_sys_debug_value = 0;
 int32_t wd_sys_debug_value2 = 0;
 int32_t wd_sys_debug_value3 = 0;

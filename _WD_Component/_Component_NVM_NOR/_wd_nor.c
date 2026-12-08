@@ -1769,7 +1769,7 @@ static void block_device_nor_flash_validation(void) {
                                   api_validation->R_buf, sizeof(api_validation->R_buf), NULL);
         if (memcmp(api_validation->R_buf, api_validation->A_buf, sizeof(api_validation->R_buf))) {
             {
-                int t;
+                uint32_t t;
                 for (t = 0; t < sizeof(api_validation->R_buf); t++) {
                     if (api_validation->R_buf[t] != api_validation->A_buf[t]) {
                         __NOP();
