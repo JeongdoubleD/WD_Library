@@ -31,6 +31,11 @@ extern bool wd_toolkit_crc16_modbus_verify(const uint8_t *data, size_t length, s
                                            uint16_t expected_crc);
 extern void wd_toolkit_crc16_modbus_append(const uint8_t *data, size_t length, size_t _start_idx,
                                            uint8_t *crc_hi, uint8_t *crc_lo);
+/* 4.1.0 : bitwise, MSB first, no final XOR */
+uint8_t wd_toolkit_crc8(const uint8_t *data, size_t length, uint8_t poly, uint8_t init); /* SMBus PEC : 0x07, 0 / Sensirion : 0x31 */
+uint8_t wd_toolkit_reverse8(uint8_t value);                                             /* bit order 7..0 -> 0..7 */
+uint16_t wd_toolkit_crc16_xmodem(const uint8_t *data, size_t length);                   /* poly 0x1021, init 0 ("123456789" = 0x31C3) */
+fpu_t wd_toolkit_rtd_temperature(fpu_t r, fpu_t r0); /* platinum RTD (IEC 60751), r0 = 100 / 1000 ohm -> degC, -200 .. 850 */
 //
 
 uint16_t wd_toolkit_crc16(void *ptr, uint32_t num); // Cyclical Redundancy Check - 16

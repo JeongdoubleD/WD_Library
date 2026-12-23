@@ -591,7 +591,7 @@ static uint16_t MODBUS_CRC16_table[256] = {0x0000,
 
 ////
 uint16_t wd_toolkit_crc16_ccitt(const uint8_t *data, size_t length) {
-    uint16_t crc = 0xFFFF; // 초기값 or 0x0000, MIZ 프로토콜 상 초기값 0xFFFF
+    uint16_t crc = 0xFFFF; // CCITT-FALSE 초기값 0xFFFF
 
     for (size_t i = 0; i < length; ++i) {
         uint8_t index = (uint8_t)((crc >> 8) ^ data[i]);
@@ -633,6 +633,55 @@ void wd_toolkit_crc16_modbus_append(const uint8_t *data, size_t length, size_t _
     uint16_t crc = wd_toolkit_crc16_modbus(data, _start_idx, length);
     *crc_hi = (uint8_t)(crc >> 8);
     *crc_lo = (uint8_t)(crc & 0xFF);
+}
+
+uint8_t wd_toolkit_crc8(const uint8_t *data, size_t length, uint8_t poly, uint8_t init) {
+    uint8_t crc = init;
+
+    for (size_t i = 0U; i < length; i++) {
+        crc ^= data[i];
+        for (uint32_t bit = 0U; bit < 8U; bit++) {
+            crc = ((crc & 0x80U) != 0U) ? (uint8_t)((uint8_t)(crc << 1) ^ poly) : (uint8_t)(crc << 1);
+        }
+    }
+    return crc;
+}
+
+uint8_t wd_toolkit_reverse8(uint8_t value) {
+    uint8_t out = 0U;
+
+    for (uint32_t bit = 0U; bit < 8U; bit++) {
+        out = (uint8_t)((uint8_t)(out << 1) | (uint8_t)((value >> bit) & 1U));
+    }
+    return out;
+}
+
+fpu_t wd_toolkit_rtd_temperature(fpu_t r, fpu_t r0) {
+    const double a = 3.9083e-3;
+    const double b = -5.775e-7;
+    const double c = -4.183e-12;
+    const double ratio = (double)r / (double)r0;
+    double t = (-a + sqrt((a * a) - (4.0 * b * (1.0 - ratio)))) / (2.0 * b); /* exact for t >= 0 */
+
+    for (uint32_t i = 0U; (t < 0.0) && (i < 4U); i++) { /* below 0 degC : Newton on the C term */
+        const double f = 1.0 + (a * t) + (b * t * t) + (c * (t - 100.0) * t * t * t) - ratio;
+        const double d = a + (2.0 * b * t) + (c * ((4.0 * t * t * t) - (300.0 * t * t)));
+
+        t -= f / d;
+    }
+    return (fpu_t)t;
+}
+
+uint16_t wd_toolkit_crc16_xmodem(const uint8_t *data, size_t length) {
+    uint16_t crc = 0U;
+
+    for (size_t i = 0U; i < length; i++) {
+        crc ^= (uint16_t)((uint16_t)data[i] << 8);
+        for (uint32_t bit = 0U; bit < 8U; bit++) {
+            crc = ((crc & 0x8000U) != 0U) ? (uint16_t)((uint16_t)(crc << 1) ^ 0x1021U) : (uint16_t)(crc << 1);
+        }
+    }
+    return crc;
 }
 ////
 

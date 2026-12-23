@@ -332,6 +332,20 @@ size_t __read(int handle, unsigned char *buffer, size_t size) {
 #if 1 /// print **************************************************************{
 
 //__STATIC_INLINE int print_get_level(const char *buffer)
+#if (RTE_RTOS) && ((WD_CONF_CONSOLE_MUTEX) || (RTE_PLATFORM_PRINT_USE_MUTEX_PRINTD))
+static bool s_print_lock_warned = false; // warn on the first lock failure only
+
+static void print_lock_failed(const char *name, osStatus_t status) {
+    if (!s_print_lock_warned) {
+        s_print_lock_warned = true;
+        // osErrorParameter : the project did not create the mutex (osMutexNew in Service_Initialization)
+        printf("\r\n[WD] console mutex %s not locked (%d)%s\r\n", name, (int)status,
+               (status == osErrorParameter) ? " : not created, see Service_Initialization()" : "");
+    }
+    WD_BREAK();
+}
+#endif
+
 static inline int print_get_level(const char *buffer) {
     if (buffer[0] == WD_TERM_SOH_ASCII && buffer[1]) {
         if (WD_RANGE('0', buffer[1], '0' + WD_CONSOLE_LEVEL_FULL)) {
@@ -763,8 +777,9 @@ int wd_print_printd(uint32_t control, const char *fmt, ...) {
 
 #if (RTE_RTOS) && (WD_CONF_CONSOLE_MUTEX)
     if (!WD_CORE_IS_IN_ISR()) {
-        if (osMutexAcquire(wd_os_mutex_printd, WD_CONF_CONSOLE_MUTEX_TIMEOUT) != osOK) {
-            WD_BREAK();
+        osStatus_t lock = osMutexAcquire(wd_os_mutex_printd, WD_CONF_CONSOLE_MUTEX_TIMEOUT);
+        if (lock != osOK) {
+            print_lock_failed("printd", lock);
         }
     }
 #endif
@@ -1524,8 +1539,9 @@ int wd_print_printx(wd_terminal_t *term, uint32_t control, const char *fmt, ...)
 
 #if (RTE_RTOS) && (RTE_PLATFORM_PRINT_USE_MUTEX_PRINTD)
     if (!WD_CORE_IS_IN_ISR()) {
-        if (osMutexAcquire(Mutex_printx, WD_CONF_CONSOLE_MUTEX_TIMEOUT) != osOK) {
-            WD_BREAK();
+        osStatus_t lock = osMutexAcquire(Mutex_printx, WD_CONF_CONSOLE_MUTEX_TIMEOUT);
+        if (lock != osOK) {
+            print_lock_failed("printx", lock);
         }
     }
 #endif

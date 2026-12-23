@@ -43,7 +43,7 @@
  * are written with reg1 = (reg1 & ~REG1_CLR) | REG1_SET, reg2 = (reg2 & ~REG2_CLR) | REG2_SET (DQ2 / WP# held high).
  * After EN4B (4-byte chips) the check is (reg2 & REG2_VERIFY) == REG2_VERIFY. */
 #define WD_NOR_CHIP_MX66L2G45G 1 /* Macronix 256 MB, 4-byte address, QE in SR bit 6 (reference board) */
-#define WD_NOR_CHIP_XT25F16B   2 /* XTX 2 MB, 3-byte address, QE in SR2 bit 1 (102 MCZ) */
+#define WD_NOR_CHIP_XT25F16B   2 /* XTX 2 MB, 3-byte address, QE in SR2 bit 1 */
 
 #if (RTE_COMPONENT_NVM_NOR_FLASH)
 #if !defined(RTE_COMPONENT_NVM_NOR_FLASH_CHIP)
