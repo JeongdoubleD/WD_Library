@@ -215,7 +215,7 @@ int32_t wd_mmu_access(void *dst, void *src, uint32_t num, uint32_t arg) {
     } break;
 
     case WD_MMU_COMMAND_INIT_0xFF_BULK: {
-        /* block erase is chosen by the block device (Erase_Block_Addr / alignment / size) :
+        /* block erase is chosen by the block device (block larger than sector, alignment, size) :
          * no option bit on the address (the block device range check would reject it) */
         WD_LOG_DEBUG("WD_MMU%s:Init_Bulk(0x%.8X, 0xFF, %d)", object_name(object), addr, num);
         if (object == WD_MMU_OBJECT_RAM) {

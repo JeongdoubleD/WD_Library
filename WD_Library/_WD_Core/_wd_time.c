@@ -15,7 +15,6 @@
  **********  Time
  **************************************************************************************************************************************************************/
 clock_t wd_time_clock_ms = 0;
-clock_t wd_time_run_time_clock_ms = 0; /* deprecated (3.3.0), removed in 4.0 */
 wd_time_cycle_t wd_time_clock_cycle = 0;
 uint32_t wd_time_debug_time;
 uint32_t wd_time_debug_time_stamp;

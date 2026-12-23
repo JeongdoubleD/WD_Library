@@ -26,7 +26,7 @@ typedef __PACKED_STRUCT {
     char Platform[64];
     char Version[64];
 
-    int Console_Level;
+    int32_t Console_Level;
 
     struct wd_net_debug_config_s {
         uint32_t Packet_Analyzer_TCP_App : 1;   /* dump packets of application TCP port */
@@ -34,7 +34,7 @@ typedef __PACKED_STRUCT {
         uint32_t : 30;
     } Net_Debug;
 
-    int firmware_update_flag;
+    int32_t firmware_update_flag;
     uint32_t digipot_rdac;
 
     uint8_t User[WD_ENVIRONMENT_USER_SIZE]; /* application area */

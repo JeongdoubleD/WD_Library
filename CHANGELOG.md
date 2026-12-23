@@ -2,6 +2,42 @@
 
 형식 : [Added] 추가 / [Changed] 변경 / [Fixed] 버그 수정 / [Removed] 제거 / [Config] 프로젝트 설정 파일 영향
 
+## [4.0.0] - 2026-12-16
+
+NOR 데이터 소실 버그 수정과, 3.3 에서 예고한 호환이 깨지는 정리를 함께 낸다. **3.3.x 와 호환되지 않는다** : `[Migration]` M10 ~ M12 (대부분 할 일 없음).
+
+### Fixed
+- **NOR 섹터 하나를 다시 쓸 때 이웃 64 KB 블록이 지워지던 것** (2.0.0 부터) : `block_device_nor_flash_erase()` 가 MMU 주소 (`0xC0000000` + ...) 를
+  칩 기준 문턱 (`Erase_Block_Addr`) 과 비교해 늘 참이었고 요청 크기를 보지 않아, 64 KB 정렬 섹터 (섹터 번호가 16 의 배수) 에 객체 · CRC 를 쓰면
+  그 섹터부터 16 섹터가 지워지고 쓰려던 섹터만 다시 써졌다 (뒤 15 섹터는 0xFF, 다음 부팅에 `Read CRC Error`).
+  이제 블록 지우기는 요청 크기가 블록 이상이고 칩 주소가 블록 정렬일 때만 한다. 측정 영역 미리 지우기 (`WD_MMU_COMMAND_INIT_0xFF_BULK`) 의 블록 지우기는 그대로
+- Block Device : 블록 지우기 뒤 완료 대기 시간을 섹터 기준 (`Erase_Sector_TimeOut`) 에서 블록 기준 (`Erase_Block_TimeOut`) 으로
+
+### Removed
+- `wd_blockdev` `Capabilities.Erase_Block_Addr`, `RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_BLOCK_ADDR` / `_NAND_` / `_I_FLASH_` : 블록 지우기는 장치의 블록이 섹터보다 크고,
+  요청이 칩 주소 기준으로 정렬된 블록 하나 이상을 덮을 때 쓴다. 장치별 동작은 같다 (NOR : 블록 지우기 / 내부 Flash · NAND : 섹터 지우기만)
+- `wd_time_run_time_clock_ms` (3.3.0 사용 중단 표시) : 라이브러리가 올리지 않는 변수였다
+
+### Changed
+- 공개 API 의 `int` → 고정폭 (GEN-M-004 마무리)
+
+  | 이름 | 3.3 | 4.0 |
+  |---|---|---|
+  | `wd_print_level` | `int` | `int32_t` |
+  | `wd_env_t` `Console_Level` / `firmware_update_flag` | `int` | `int32_t` (크기 같음, 저장된 Environment 그대로) |
+  | `wd_gpio_st_pin_t` | `unsigned int` | `uint32_t` |
+  | `wd_gcd` / `wd_lcm`, `wd_pf_fft_calc`, `wd_ad5235_resistance_int` | `int` | `int32_t` |
+  | `wd_toolkit_crc16_modbus` / `_verify` / `_append` 의 시작 · 길이 | `int` | `size_t` |
+  | `wd_toolkit_crc16_modbus_verify` / `wd_toolkit_crc16_ccitt_verify` 반환 | `int` | `bool` |
+  | `wd_softi2c` `Acnt` | `int` | `uint32_t` |
+
+### Migration (프로젝트가 할 일)
+- **M10.** `wd_time_run_time_clock_ms` 를 쓰면 프로젝트 변수로 바꾼다 (예 : `static clock_t s_run_time_ms;`, 올리는 코드도 프로젝트에 있음)
+- **M11.** `RTE_BLOCK_DEVICE_*_ERASE_BLOCK_ADDR` 를 정의 · 사용했으면 지운다
+- **M12.** 위 표의 이름을 `extern int ...` 로 다시 선언했거나 `int *` 로 가리키면 고정폭으로 바꾼다. `printf` `%d` 로 찍으면 `(int)` 로 형변환한다.
+  값을 대입 · 비교만 하면 할 일 없음
+- NOR 를 쓰면 보드에서 확인한다 : 64 KB 정렬 섹터에 객체 쓰기 → 재부팅 → 이웃 객체 CRC 정상, 측정 영역 미리 지우기 시간 3.3 과 같음
+
 ## [3.3.2] - 2026-12-08
 
 콘솔 표시 수정. **3.3.1 과 호환된다** : 공개 API · 동작 · 저장값은 그대로, 콘솔 출력만 바뀐다 (프로젝트 할 일 없음, subtree pull 만).

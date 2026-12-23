@@ -21,15 +21,15 @@
 
 //
 extern uint16_t wd_toolkit_crc16_ccitt(const uint8_t *data, size_t length);
-extern int wd_toolkit_crc16_ccitt_verify(const uint8_t *data, size_t length, uint16_t expected_crc);
+extern bool wd_toolkit_crc16_ccitt_verify(const uint8_t *data, size_t length, uint16_t expected_crc);
 extern void wd_toolkit_crc16_ccitt_append(const uint8_t *data, size_t length, uint8_t *crc_hi,
                                           uint8_t *crc_lo);
 //
 //
-extern uint16_t wd_toolkit_crc16_modbus(const uint8_t *_buffer, int _start_idx, int _length);
-extern int wd_toolkit_crc16_modbus_verify(const uint8_t *data, size_t length, int _start_idx,
-                                          uint16_t expected_crc);
-extern void wd_toolkit_crc16_modbus_append(const uint8_t *data, size_t length, int _start_idx,
+extern uint16_t wd_toolkit_crc16_modbus(const uint8_t *_buffer, size_t _start_idx, size_t _length);
+extern bool wd_toolkit_crc16_modbus_verify(const uint8_t *data, size_t length, size_t _start_idx,
+                                           uint16_t expected_crc);
+extern void wd_toolkit_crc16_modbus_append(const uint8_t *data, size_t length, size_t _start_idx,
                                            uint8_t *crc_hi, uint8_t *crc_lo);
 //
 
@@ -58,8 +58,8 @@ void arm_cmplx_mag_f64(const float64_t *pSrc, float64_t *pDst, uint32_t numSampl
 void arm_max_f64(const float64_t *pSrc, uint32_t blockSize, float64_t *pResult, uint32_t *pIndex);
 #endif
 
-int wd_gcd(int a, int b);
-int wd_lcm(int a, int b);
+int32_t wd_gcd(int32_t a, int32_t b);
+int32_t wd_lcm(int32_t a, int32_t b);
 
 void wd_memset_rand(void *ptr, size_t size);
 int wd_memcmp_print(const void *buf1, const void *buf2, size_t size);

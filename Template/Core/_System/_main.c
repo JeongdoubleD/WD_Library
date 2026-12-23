@@ -505,6 +505,19 @@ void Service_Initialization(
     if (wd_os_mutex_global == NULL) {
         WD_LOG_ERROR("Mutex_Global New Error");
     }
+
+    wd_os_mutex_printd =
+        osMutexNew(&wd_os_mutex_printd_attr); // ◇ CMSIS_RTOS #002 osMutexNew - wd_os_mutex_printd (console lock)
+    if (wd_os_mutex_printd == NULL) {
+        WD_LOG_ERROR("Mutex_printd New Error");
+    }
+
+#if (RTE_PLATFORM_PRINT_USE_MUTEX_PRINTD)
+    Mutex_printx = osMutexNew(&Mutex_printx_Attr); // ◇ CMSIS_RTOS #002 osMutexNew - Mutex_printx (terminal lock)
+    if (Mutex_printx == NULL) {
+        WD_LOG_ERROR("Mutex_printx New Error");
+    }
+#endif
 #endif /// *******************************************************************   System Initialization #000 wd_os_mutex_global }
 
 #if ( \

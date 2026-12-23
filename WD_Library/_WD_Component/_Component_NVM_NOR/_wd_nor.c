@@ -84,7 +84,6 @@ static wd_blockdev_instance_resources_t Block_Device_NOR_Flash_Resources = {
             .Program_Size = RTE_BLOCK_DEVICE_NOR_FLASH_PROGRAM_SIZE,
             .Erase_Sector_Size = RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_SECTOR_SIZE,
             .Erase_Block_Size = RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_BLOCK_SIZE,
-            .Erase_Block_Addr = RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_BLOCK_ADDR,
             .Program_TimeOut = RTE_BLOCK_DEVICE_NOR_FLASH_PROGRAM_TIMEOUT,
             .Erase_Sector_TimeOut = RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_SECTOR_TIMEOUT,
             .Erase_Block_TimeOut = RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_BLOCK_TIMEOUT,
@@ -1123,7 +1122,7 @@ static int32_t block_device_nor_flash_erase(uint32_t addr, const uint8_t data, u
     UNUSED(data);
 
     /*--------------- data : Unsupported ---------------*/
-    /*--------------- num : Ignore       ---------------*/
+    /*--------------- num : Erase_Block_Size or more = block erase, else sector ---------------*/
 
     if ((LOCAL_RES->Info->Flags & WDIF_FLAG_CONFIGURED) == 0U) {
         return (WD_CODE_ERROR);
@@ -1165,9 +1164,9 @@ static int32_t block_device_nor_flash_erase(uint32_t addr, const uint8_t data, u
 
             /* Enable write operations ------------------------------------------ */
             sCommand.InstructionMode = QSPI_INSTRUCTION_1_LINE;
-            if ((LOCAL_RES->Capabilities.Erase_Block_Addr > 0) &&
-                (addr >= LOCAL_RES->Capabilities.Erase_Block_Addr) &&
-                (addr % LOCAL_RES->Capabilities.Erase_Block_Size == 0)) {
+            /* by request size : a sector rewrite must not erase its block neighbours */
+            if ((num >= LOCAL_RES->Capabilities.Erase_Block_Size) &&
+                (phys % LOCAL_RES->Capabilities.Erase_Block_Size == 0U)) {
                 sCommand.Instruction = WD_NOR_CMD_ERASE_BLOCK;
             } else {
                 sCommand.Instruction = WD_NOR_CMD_ERASE_SECTOR;

@@ -139,7 +139,7 @@ extern wd_ad5235_debug_digipot_ad5235_t wd_ad5235_dbg_digi_pot_ad5235;
 void wd_ad5235_init(void);
 uint16_t wd_ad5235_read(uint32_t ch);
 void wd_ad5235_write(uint32_t ch, uint32_t value);
-extern int wd_ad5235_resistance_int(uint32_t rwa);
+extern int32_t wd_ad5235_resistance_int(uint32_t rwa);
 
 
 #endif //#if RTE_COMPONENT_DIGIPOT_AD5235

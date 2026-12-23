@@ -601,7 +601,7 @@ uint16_t wd_toolkit_crc16_ccitt(const uint8_t *data, size_t length) {
     return crc;
 }
 
-int wd_toolkit_crc16_ccitt_verify(const uint8_t *data, size_t length, uint16_t expected_crc) {
+bool wd_toolkit_crc16_ccitt_verify(const uint8_t *data, size_t length, uint16_t expected_crc) {
     return wd_toolkit_crc16_ccitt(data, length) == expected_crc;
 }
 
@@ -614,23 +614,23 @@ void wd_toolkit_crc16_ccitt_append(const uint8_t *data, size_t length, uint8_t *
 ////
 
 ////
-uint16_t wd_toolkit_crc16_modbus(const uint8_t *_buffer, int _start_idx, int _length) {
+uint16_t wd_toolkit_crc16_modbus(const uint8_t *_buffer, size_t _start_idx, size_t _length) {
     uint16_t crc = 0xFFFF;
 
-    for (int ii = _start_idx; ii < _start_idx + _length; ++ii) {
+    for (size_t ii = _start_idx; ii < _start_idx + _length; ++ii) {
         crc = (uint16_t)(MODBUS_CRC16_table[(crc ^ _buffer[ii]) & 0xFF] ^ (crc >> 8));
     }
     return crc;
 }
 
-int wd_toolkit_crc16_modbus_verify(const uint8_t *data, size_t length, int _start_idx,
-                                   uint16_t expected_crc) {
-    return wd_toolkit_crc16_modbus(data, _start_idx, (int)length) == expected_crc;
+bool wd_toolkit_crc16_modbus_verify(const uint8_t *data, size_t length, size_t _start_idx,
+                                    uint16_t expected_crc) {
+    return wd_toolkit_crc16_modbus(data, _start_idx, length) == expected_crc;
 }
 
-void wd_toolkit_crc16_modbus_append(const uint8_t *data, size_t length, int _start_idx,
+void wd_toolkit_crc16_modbus_append(const uint8_t *data, size_t length, size_t _start_idx,
                                     uint8_t *crc_hi, uint8_t *crc_lo) {
-    uint16_t crc = wd_toolkit_crc16_modbus(data, _start_idx, (int)length);
+    uint16_t crc = wd_toolkit_crc16_modbus(data, _start_idx, length);
     *crc_hi = (uint8_t)(crc >> 8);
     *crc_lo = (uint8_t)(crc & 0xFF);
 }
@@ -1053,7 +1053,7 @@ void arm_max_f64(const float64_t *pSrc, uint32_t blockSize, float64_t *pResult, 
 #pragma diag_default = Pa093
 #endif
 
-int wd_gcd(int a, int b) {
+int32_t wd_gcd(int32_t a, int32_t b) {
     if (a == 0 && b == 0) {
         return 1;
     }
@@ -1066,7 +1066,7 @@ int wd_gcd(int a, int b) {
     }
 
     while (b != 0) {
-        int temp = b;
+        int32_t temp = b;
         b = a % b;
         a = temp;
     }
@@ -1074,7 +1074,7 @@ int wd_gcd(int a, int b) {
     return a;
 }
 
-int wd_lcm(int a, int b) {
+int32_t wd_lcm(int32_t a, int32_t b) {
     return (a / wd_gcd(a, b)) * b;
 }
 

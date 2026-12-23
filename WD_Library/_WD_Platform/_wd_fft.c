@@ -32,7 +32,7 @@ extern void wd_pf_fft_init(void) {
         g_fft_W[ii].imaginary = -sin(t_val * ii);
     }
 }
-extern int wd_pf_fft_calc(int _size, double _input[]) {
+int32_t wd_pf_fft_calc(int32_t _size, double _input[]) {
     /* 1. check 2^n count -> if else then return -1 */
     if ((_size != 0) && ((_size & (_size - 1)) != 0)) {
         return -1;

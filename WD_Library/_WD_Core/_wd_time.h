@@ -36,7 +36,6 @@ extern "C" {
  **************************************************************************************************************************************************************/
 typedef uint64_t wd_time_cycle_t;
 extern clock_t wd_time_clock_ms;
-extern clock_t wd_time_run_time_clock_ms; /* deprecated (3.3.0) : not updated by the library, removed in 4.0 - keep it in the application */
 extern wd_time_cycle_t wd_time_clock_cycle;
 extern uint32_t wd_time_debug_time;
 extern uint32_t wd_time_debug_time_stamp;
