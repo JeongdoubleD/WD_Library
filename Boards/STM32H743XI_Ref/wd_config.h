@@ -97,6 +97,7 @@
 #define RTE_DRIVERS_I2C_SOFT     1
 #define RTE_DRIVERS_BLOCK_DEVICE 1
 #define RTE_DRIVERS_GPIO_FUNC    1
+#define RTE_DRIVERS_I2C_BUS      0 // I2C bus interface for chip drivers : soft I2C / HAL I2C adapters (4.1.0)
 
 /***************************************************************************************************************************************************************
  **********  Components
@@ -107,6 +108,8 @@
 #if RTE_COMPONENT_ADC
 #define RTE_COMPONENT_ADC_AD4134   1 // AD4134 (= AD7134) : chip driver + data capture (measurement = project)
 #define RTE_COMPONENT_ADC_INTERNAL 1 // MCU ADC (NTC thermometer)
+#define RTE_COMPONENT_ADC_ADC161S626 0 // TI ADC161S626 16 bit differential ADC (soft SPI, 4.1.0, board check not done)
+#define RTE_COMPONENT_ADC_ADS8361    0 // TI ADS8361 16 bit 4 input ADC (GPIO, 4.1.0, board check not done)
 #endif
 
 #define RTE_COMPONENT_DDS 1
@@ -128,6 +131,24 @@
 #if RTE_COMPONENT_THERMOMETER
 #define RTE_COMPONENT_THERMOMETER_DS18B20 0 // 1-Wire DS18B20  (exclusive with NTC)
 #define RTE_COMPONENT_THERMOMETER_NTC     1 // internal ADC + NTC
+#endif
+
+#define RTE_COMPONENT_SENSOR 0 // chip sensors (4.1.0, board check not done)
+#if RTE_COMPONENT_SENSOR
+#define RTE_COMPONENT_SENSOR_SHT7X    0 // Sensirion SHT71 / SHT75 temperature / humidity (2-wire GPIO)
+#define RTE_COMPONENT_SENSOR_MLX90614 0 // Melexis MLX90614 IR thermometer (I2C bus, SMBus)
+#define RTE_COMPONENT_SENSOR_LIS3DH   0 // ST LIS3DH 3-axis accelerometer (I2C bus)
+#define RTE_COMPONENT_SENSOR_OPCR1    0 // Alphasense OPC-R1 particle counter (SPI, GPIO)
+#endif
+
+#define RTE_COMPONENT_EEPROM 0 // chip EEPROM (4.1.0, board check not done)
+#if RTE_COMPONENT_EEPROM
+#define RTE_COMPONENT_EEPROM_24XX 0 // 24xx I2C EEPROM (24LC256 / 24LC512 ...)
+#endif
+
+#define RTE_COMPONENT_EXT_RTC 0 // external RTC chips (4.1.0, board check not done; MCU RTC : RTE_PLATFORM_TIME_RTC)
+#if RTE_COMPONENT_EXT_RTC
+#define RTE_COMPONENT_EXT_RTC_DS1302 0 // Maxim DS1302 (3-wire GPIO)
 #endif
 
 

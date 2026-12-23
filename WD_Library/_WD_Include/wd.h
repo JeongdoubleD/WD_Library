@@ -61,6 +61,9 @@
 #if (RTE_DRIVERS_GPIO_FUNC)
 #include "_wd_gpiofunc.h"
 #endif
+#if (RTE_DRIVERS_I2C_BUS)
+#include "_wd_i2cbus.h"
+#endif
 
 /***************************************************************************************************************************************************************
  **********  Components
@@ -76,6 +79,12 @@
 #if (RTE_COMPONENT_ADC)
 #if (RTE_COMPONENT_ADC_AD4134)
 #include "_wd_ad4134.h"
+#endif
+#if (RTE_COMPONENT_ADC_ADC161S626)
+#include "_wd_adc161s626.h"
+#endif
+#if (RTE_COMPONENT_ADC_ADS8361)
+#include "_wd_ads8361.h"
 #endif
 #endif
 
@@ -118,6 +127,25 @@
 #if (RTE_COMPONENT_THERMOMETER_NTC)
 #include "_wd_ntc.h"
 #endif
+#endif
+
+#if (RTE_COMPONENT_SENSOR_SHT7X) /* 4.1.0 chip sensors */
+#include "_wd_sht7x.h"
+#endif
+#if (RTE_COMPONENT_SENSOR_MLX90614)
+#include "_wd_mlx90614.h"
+#endif
+#if (RTE_COMPONENT_SENSOR_LIS3DH)
+#include "_wd_lis3dh.h"
+#endif
+#if (RTE_COMPONENT_SENSOR_OPCR1)
+#include "_wd_opcr1.h"
+#endif
+#if (RTE_COMPONENT_EEPROM_24XX)
+#include "_wd_eeprom24.h"
+#endif
+#if (RTE_COMPONENT_EXT_RTC_DS1302)
+#include "_wd_ds1302.h"
 #endif
 
 /***************************************************************************************************************************************************************

@@ -98,6 +98,7 @@
 |---|---|---|
 | `_wd_mmu.c` `wd_mmu_validation()` | 시험 코드(`API_VALIDATION`, 현재 0 이라 컴파일 안 됨)가 NOR 상수(`RTE_NVM_NOR_FLASH_*`)와 `wd_global.Shared.API_Validation` 를 직접 사용. 활성화 시 연결된 블록 디바이스의 Capabilities 기준으로 수정 필요 | 이식성 |
 | `MAP_ROM` (`wd_memory_map.h`) | `RTE_SERVICE_FIRMWARE=0` 이면 내부 Flash 대체 저장소의 Environment 위치가 앞당겨짐 (설정이 다른 빌드 간 데이터 비호환). NVM 맵은 구성과 무관하게 같은 위치 | - |
+| 4.1.0 칩 드라이버 (`_Component_Sensor`, `_Component_EEPROM`, `_Component_RTC`, ADC161S626, ADS8361, `_Driver_I2C_Bus`) | 이전 프로젝트 (MSP430 / F7 / L4) 의 동작하던 코드를 참고해 다시 씀. 빌드 (H7 / L4 strict) · 설정 조합 · 모듈 단독 검사만, **보드 미검증**. soft I2C 어댑터 : ACK 를 보지 않음 (칩 없음 · EEPROM 쓰기 중을 모름), 레지스터 읽기에서 repeated START 대신 버스를 놓음 (MLX90614 는 HAL 어댑터 권장) | 이식성 |
 | L4 계열 (`_wd_iflash_l4.c`, `_wd_can_bxcan.c`, `Boards/STM32L496ZG_Generic`) | 빌드·설정 조합·모듈 단독 검사, L4 제품 보드 (STM32L496ZG) 에서 3.3.0 시험 : 부팅·UART 콘솔, 내부 Flash (펌웨어 갱신, Factory 설치·복구, Environment), NOR (XT25F16B), bxCAN, W6100 Ethernet, Soft SPI (AD4134 / AD9837 / AD5235). `Boards/STM32L496ZG_Generic` 설정 자체는 실제 보드가 없어 빌드로만 검증 | 이식성 |
 
 ## 7. 검증 방법과 한계

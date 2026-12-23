@@ -26,10 +26,11 @@ WD_Library/                        (저장소)
 │  ├─ _WD_Config_Template/         새 보드용 설정 템플릿 3종 (wd_config.h / wd_board.h / wd_memory_map.h)
 │  ├─ _WD_System/                  레지스터 모델, Environment(1KB 영구 설정), Scheduler, Task Monitor, Fault Log
 │  ├─ _WD_Platform/                UART (콘솔, 채널 열기 wd_uart), FFT
-│  ├─ _WD_Drivers/                 Soft SPI, Soft I2C, GPIO, Block Device
-│  ├─ _WD_Component/               ADC(AD4134 = AD7134), DDS(AD9837), DigiPOT(AD5235), IO Expander(MCP23017),
+│  ├─ _WD_Drivers/                 Soft SPI, Soft I2C, GPIO, Block Device, I2C Bus (칩 드라이버용 I2C 인터페이스 : soft / HAL 어댑터)
+│  ├─ _WD_Component/               ADC(AD4134 = AD7134, ADC161S626, ADS8361), DDS(AD9837), DigiPOT(AD5235), IO Expander(MCP23017),
 │  │                               NOR(MX66L2G45G / XT25F16B) / NAND(W25N04), SDRAM(IS42S32800G), 내부 Flash,
-│  │                               온도(DS18B20 / NTC), CAN(FDCAN / bxCAN), Ethernet(W6100 + Telnet 콘솔)
+│  │                               온도(DS18B20 / NTC), CAN(FDCAN / bxCAN), Ethernet(W6100 + Telnet 콘솔),
+│  │                               Sensor(SHT7x, MLX90614, LIS3DH, OPC-R1), EEPROM(24xx), RTC(DS1302)
 │  ├─ _WD_Service/                 MMU(메모리 추상화), Device_Management(펌웨어 OTA/롤백), Protocol_Factory(펌웨어 다운로드),
 │  │                               Net_Ethernet / Net_CAN / Net_Serial (사용자 프로토콜 연결)
 │  └─ _WD_Third_Party/WIZnet_W6100 WIZnet io6Library 원본 + Port/ (README_WD.md)
@@ -116,6 +117,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | `_wd_eth.h` | `wd_eth_w6100_bus_init()`, `wd_eth_w6100_spi_read_byte()`, `wd_eth_w6100_spi_write_byte(byte)` | `RTE_COMPONENT_INTERFACE_ETHERNET_BUS WD_ETH_BUS_USER` 일 때 프로젝트가 만드는 W6100 버스 함수 (예 : USART 동기, `_Doc/PORTING.md` 3장) |
 | `_wd_uart.h` | `wd_uart_console_open()`, `wd_uart_open(&uart, huart, buf, size)` | UART 콘솔 / 프로젝트 UART 채널 열기 (HAL 콜백에서 `wd_uart_rx_cplt_handler` 등을 부른다) |
 | `_wd_print.h` (core) | `wd_print_register_output(putc)`, `wd_print_register_input(getc)` | 콘솔 출력·입력 장치 등록 (UART, Telnet, RTT 등) |
+| `_wd_i2cbus.h` | `WD_I2CBUS_HAL(&hi2cN)`, `WD_I2CBUS_SOFT(&softi2c_res)`, 직접 만든 `wd_i2cbus_t` (Write / Read 함수) | I2C 칩 드라이버 (MLX90614, LIS3DH, 24xx) 를 보드의 버스에 연결 (4.1.0) |
 | Template `_Thread.c` | `App_Initialize()`, `App_Process(timer)` (weak) | App 스레드 초기화/주기 처리 |
 | Template `_main.c` / `_Thread.c` | `App_Board_Initialize()`, `App_Status_Led(rgb)` (weak) | 부품 초기화 중 보드·제품 IO 초기화, 상태 LED (`WD_COLOR_RGB_xxx`) |
 | `_wd_net.h` | `wd_net_register_user_protocol(&proto)` | Ethernet / CAN / Serial 공통 사용자 프로토콜 파서/초기화 등록 (`WD_PROTOCOL_TYPE_USER`) |
@@ -139,7 +141,8 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | softi2c | `_WD_Drivers/_Driver_Soft_I2C` | - | - | GPIO 비트뱅 I2C |
 | gpiofunc | `_WD_Drivers/_Driver_Gpio` | - | - | |
 | blockdev | `_WD_Drivers/_Driver_BlockDevice` | - | - | 블록 디바이스 공통 |
-| adc | `_WD_Component/_Component_ADC` | softspi | `RTE_COMPONENT_ADC_AD4134_CHn_HANDLE` (채널마다 SPI 슬레이브 + RX DMA), `WD_BOARD_ERROR_HANDLER()` | AD4134 칩 드라이버 + 데이터 수집 (측정 방식은 프로젝트) |
+| i2cbus | `_WD_Drivers/_Driver_I2C_Bus` | softi2c | - (프로젝트가 `WD_I2CBUS_HAL(&hi2cN)` / `WD_I2CBUS_SOFT(&res)` 로 버스를 만들어 칩에 넘김) | I2C 칩 드라이버의 버스 인터페이스 (4.1.0). soft 어댑터는 ACK 를 보지 않고 repeated START 대신 버스를 놓는다 |
+| adc | `_WD_Component/_Component_ADC` | softspi | `RTE_COMPONENT_ADC_AD4134_CHn_HANDLE` (채널마다 SPI 슬레이브 + RX DMA), `WD_BOARD_ERROR_HANDLER()` | AD4134 칩 드라이버 + 데이터 수집 (측정 방식은 프로젝트). ADC161S626 (soft SPI), ADS8361 (GPIO) : 4.1.0, 보드 미검증 |
 | dds | `_WD_Component/_Component_DDS` | softspi | - (칩마다 CS 핀 `WD_AD9837_DEFINE`) | AD9837 칩 드라이버 (MCLK 공급·파형 운용은 프로젝트) |
 | digipot | `_WD_Component/_Component_DigiPOT` | softspi | - | AD5235 |
 | ioexp | `_WD_Component/_Component_IO_Expander` | softi2c | - (`RTE_PORT_SW_I2C_SCL / SDA`, 전원 투입 값 `RTE_COMPONENT_IO_EXPANDER_MCP23017_xxx`) | MCP23017 칩 핀 A0 ~ B7 (보드 미검증) |
@@ -147,6 +150,9 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | nvm | `_WD_Component/_Component_NVM_NOR` | blockdev | `hqspi` | QSPI NOR (칩 표 : MX66L2G45G, XT25F16B - `RTE_COMPONENT_NVM_NOR_FLASH_CHIP`) / W25N04 NAND |
 | sdram | `_WD_Component/_Component_SDRAM` | - | `hsdram1` | IS42S32800G |
 | thermo | `_WD_Component/_Component_Thermometer` | - | `hadc1` (NTC), `huart4` (DS18B20) | NTC / DS18B20 (DS18B20 보드 미검증) |
+| sensor | `_WD_Component/_Component_Sensor` | i2cbus | - (칩마다 버스 / 핀을 `WD_xxx_DEFINE` 으로) | SHT7x (GPIO 2 선), MLX90614 (I2C, HAL 어댑터 권장), LIS3DH (I2C), OPC-R1 (GPIO SPI) : 4.1.0, 보드 미검증 |
+| eeprom | `_WD_Component/_Component_EEPROM` | i2cbus | - | 24xx I2C EEPROM (24LC256 / 24LC512) : 4.1.0, 보드 미검증 |
+| extrtc | `_WD_Component/_Component_RTC` | - | - (핀 3 개 `WD_DS1302_DEFINE`) | DS1302 (3 선) : 4.1.0, 보드 미검증. MCU RTC 는 core (`RTE_PLATFORM_TIME_RTC`) |
 | can | `_WD_Component/_Component_CAN` | - | `hfdcan1` (H7) / `hcan1` (L4, bxCAN) | 조합 패킷 18018000h+n, 프레임 64 B (FDCAN) / 8 B (bxCAN) |
 | eth | `_WD_Component/_Component_Ethernet` | w6100 | `hspi6` (`WD_ETH_BUS_USER` 면 없음 : 프로젝트 버스 함수) | W6100 + Telnet 콘솔 |
 | w6100 | `_WD_Third_Party/WIZnet_W6100` | - | - | WIZnet io6Library 원본 + 포트 파일 (`README_WD.md`) |
@@ -167,7 +173,7 @@ void App_Process(wd_reg_timer_t *timer)  /* 주기 호출 */
 | 계열 | CPU 옵션 | 필수 define | 상태 |
 |---|---|---|---|
 | H7 | `-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32H743xx ARM_MATH_CM4` | 기준 보드, 보드 시험 |
-| L4 | `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32L496xx ARM_MATH_CM4` | 빌드 검증, L4 제품 보드 시험 (3.3.0, `_Doc/COMPLIANCE.md` 6장) |
+| L4 | `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` | `USE_HAL_DRIVER STM32L496xx ARM_MATH_CM4` | 빌드 검증, L4 제품 보드 시험 (3.3.0 · 4.0.0, `_Doc/COMPLIANCE.md` 6장) |
 
 - CMSIS-DSP (`arm_math.h`, `libarm_cortexM4lf_math.a`), FreeRTOS + CMSIS-RTOS2
 - 같은 계열의 다른 MCU 는 MCU define, CubeMX 헤더, `wd_board.h` 의 메모리 범위·핀맵을 맞춘다

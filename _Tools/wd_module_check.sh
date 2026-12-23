@@ -22,6 +22,7 @@ softspi  | _WD_Drivers/_Driver_Soft_SPI                  |
 softi2c  | _WD_Drivers/_Driver_Soft_I2C                  |
 gpiofunc | _WD_Drivers/_Driver_Gpio                      |
 blockdev | _WD_Drivers/_Driver_BlockDevice               |
+i2cbus   | _WD_Drivers/_Driver_I2C_Bus                   | softi2c
 adc      | _WD_Component/_Component_ADC                  | softspi
 dds      | _WD_Component/_Component_DDS                  | softspi
 digipot  | _WD_Component/_Component_DigiPOT              | softspi
@@ -30,6 +31,9 @@ iflash   | _WD_Component/_Component_Flash_IN             | blockdev
 nvm      | _WD_Component/_Component_NVM_NOR              | blockdev
 sdram    | _WD_Component/_Component_SDRAM                |
 thermo   | _WD_Component/_Component_Thermometer          |
+sensor   | _WD_Component/_Component_Sensor               | i2cbus
+eeprom   | _WD_Component/_Component_EEPROM               | i2cbus
+extrtc   | _WD_Component/_Component_RTC                  |
 can      | _WD_Component/_Component_CAN                  |
 eth      | _WD_Component/_Component_Ethernet             | w6100
 w6100    | _WD_Third_Party/WIZnet_W6100                  |

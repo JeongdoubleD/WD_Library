@@ -2,6 +2,39 @@
 
 형식 : [Added] 추가 / [Changed] 변경 / [Fixed] 버그 수정 / [Removed] 제거 / [Config] 프로젝트 설정 파일 영향
 
+## [4.1.0] - 2026-12-23
+
+이전 제품 펌웨어의 칩 · 센서 드라이버를 라이브러리 규칙으로 다시 썼다. 칩 레지스터 · 프로토콜만 라이브러리에 두고,
+버스 · 핀 · 회로 값은 프로젝트가 `WD_xxx_DEFINE` / `wd_i2cbus_t` 로 넘긴다. 제품 계산 (가스 농도, 진단 알고리즘, 보정) 은 넣지 않았다.
+**새 드라이버는 모두 보드 미검증** (빌드 · 설정 조합 · 모듈 단독 검사만).
+**4.0.0 과 호환된다** : 새 스위치는 없으면 0, 기존 동작은 그대로 (콘솔 뮤텍스를 만들지 않은 프로젝트에 경고 한 줄이 나오는 것만 다름). 프로젝트 할 일 없음, subtree pull 만.
+
+### Added
+- `_Driver_I2C_Bus` (`RTE_DRIVERS_I2C_BUS`) : I2C 칩 드라이버의 버스 인터페이스. 어댑터 `WD_I2CBUS_HAL(&hi2cN)` (HAL I2C, repeated START, NACK 오류) /
+  `WD_I2CBUS_SOFT(&res)` (`_wd_softi2c` : ACK 를 보지 않고 레지스터 읽기에서 버스를 놓는다)
+- `_Component_Sensor` (`RTE_COMPONENT_SENSOR`)
+  - SHT7x (SHT71 / SHT75) 온습도 `RTE_COMPONENT_SENSOR_SHT7X` : GPIO 2 선, CRC 확인, d1 (공급 전압) 은 DEFINE 인자
+  - MLX90614 IR 온도 `RTE_COMPONENT_SENSOR_MLX90614` : SMBus PEC 확인, EEPROM 쓰기. HAL 어댑터 권장
+  - LIS3DH 가속도 `RTE_COMPONENT_SENSOR_LIS3DH` : WHO_AM_I 확인, 3 축 한 번에 읽기 (BDU), 모드별 mg/digit, 레지스터 맵
+  - OPC-R1 먼지 `RTE_COMPONENT_SENSOR_OPCR1` : GPIO SPI, 준비 응답 재시도, PM / 히스토그램 CRC 확인
+- `_Component_EEPROM` (`RTE_COMPONENT_EEPROM`) : 24xx I2C EEPROM `RTE_COMPONENT_EEPROM_24XX` (24LC256 / 24LC512, 페이지 나눠 쓰기)
+- `_Component_RTC` (`RTE_COMPONENT_EXT_RTC`) : DS1302 `RTE_COMPONENT_EXT_RTC_DS1302` (3 선, `struct tm`, RAM 31 바이트)
+- `_Component_ADC` : ADC161S626 `RTE_COMPONENT_ADC_ADC161S626` (soft SPI, 2 의 보수, Vref 인자), ADS8361 `RTE_COMPONENT_ADC_ADS8361` (GPIO, 4 입력 원시 프레임)
+- toolkit : `wd_toolkit_crc8()` (SMBus PEC 0x07, Sensirion 0x31), `wd_toolkit_reverse8()`, `wd_toolkit_crc16_xmodem()`,
+  `wd_toolkit_rtd_temperature()` (PT100 / PT1000, IEC 60751)
+- `wd_config_check.h` : I2C 칩 드라이버에 `RTE_DRIVERS_I2C_BUS`, ADC161S626 에 `RTE_DRIVERS_SPI_SOFT` 요구
+
+### Config
+- `wd_config.h` 템플릿 · `Boards/` : 위 스위치 (모두 0). 쓰는 프로젝트만 복사해 1 로
+
+### Changed
+- 콘솔 출력 뮤텍스 (`wd_os_mutex_printd`, `Mutex_printx`) 잠금이 실패하면 처음 한 번 `[WD] console mutex ... not locked` 를 출력한다 (전에는 표시 없이 잠금 없이 출력).
+  만들지 않은 뮤텍스 (`osErrorParameter`) 는 `Service_Initialization()` 을 가리킨다
+
+### Template (subtree 밖, 손으로 옮김)
+- `_main.c` `Service_Initialization()` : `wd_os_mutex_printd` 생성 (`RTE_PLATFORM_PRINT_USE_MUTEX_PRINTD` 때 `Mutex_printx` 도). 빠지면 스레드 콘솔 줄이 섞인다.
+  4.0.0 공개본 Template 에 먼저 들어갔다. 그 전 Template 으로 만든 RTOS 프로젝트는 같은 코드를 넣는다 (위 Changed 의 경고가 나오면 빠진 것)
+
 ## [4.0.0] - 2026-12-16
 
 NOR 데이터 소실 버그 수정과, 3.3 에서 예고한 호환이 깨지는 정리를 함께 낸다. **3.3.x 와 호환되지 않는다** : `[Migration]` M10 ~ M12 (대부분 할 일 없음).
