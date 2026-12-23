@@ -114,7 +114,7 @@ typedef struct wd_driver_i2c_soft_info_s {
     uint32_t Mode;
     uint8_t Def_Val;
     uint8_t Address;
-    int Acnt; // 장치 개수
+    uint32_t Acnt; // 장치 개수
 } wd_softi2c_info_t;
 
 typedef struct wd_driver_i2c_soft_io_s {

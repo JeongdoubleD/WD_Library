@@ -972,7 +972,7 @@ uint16_t wd_ad5235_read(uint32_t ch) {
 #include <stdio.h>
 #include <stdint.h>
 
-int wd_ad5235_resistance_int(uint32_t rwa) {
+int32_t wd_ad5235_resistance_int(uint32_t rwa) {
     uint32_t rab = WD_MAX_VR_VALUE;
 
     // rwa: 입력된 저항값 (예: 5050)

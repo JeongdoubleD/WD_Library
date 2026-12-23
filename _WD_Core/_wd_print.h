@@ -281,7 +281,7 @@ int wd_print_post_control(uint32_t control, wd_printx_t printx_func);
 int wd_print_function(uint32_t control, wd_printx_t printx_func, const char *fmt, va_list *ap);
 
 //extern int Console_Level;
-extern int wd_print_level;
+extern int32_t wd_print_level;
 
 #if (RTE_RTOS)
 extern uint32_t wd_print_owner;

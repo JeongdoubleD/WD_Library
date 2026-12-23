@@ -216,9 +216,11 @@ static int32_t block_device_driver_handle(wd_blockdev_instance_t *instance, uint
                             }
                         }
                     } else if (job == WD_BLOCK_DEVICE_ARGUMENT_ERASE) {
-                        if ((instance->Res->Capabilities.Erase_Block_Addr > 0) &&
-                            ((addr + offset) >= instance->Res->Capabilities.Erase_Block_Addr) &&
-                            ((addr + offset) % instance->Res->Capabilities.Erase_Block_Size == 0) &&
+                        if ((instance->Res->Capabilities.Erase_Block_Size >
+                             instance->Res->Capabilities.Erase_Sector_Size) &&
+                            ((addr + offset - instance->Res->Capabilities.Addr) %
+                                 instance->Res->Capabilities.Erase_Block_Size ==
+                             0U) &&
                             ((num - offset) >= instance->Res->Capabilities.Erase_Block_Size)) {
                             erase_bulk = true;
                             erase = true;
@@ -269,8 +271,10 @@ static int32_t block_device_driver_handle(wd_blockdev_instance_t *instance, uint
                             continue;
                         }
                         if (wd_blockdev_driver.Sync(
-                                instance, instance->Res->Capabilities.Erase_Sector_TimeOut / 1000) <
-                            0) {
+                                instance,
+                                (erase_bulk ? instance->Res->Capabilities.Erase_Block_TimeOut
+                                            : instance->Res->Capabilities.Erase_Sector_TimeOut) /
+                                    1000) < 0) {
                             ret = WD_CODE_ERROR;
                             continue;
                         }

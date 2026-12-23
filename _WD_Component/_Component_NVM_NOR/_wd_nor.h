@@ -118,7 +118,6 @@
 #define RTE_BLOCK_DEVICE_NOR_FLASH_PROGRAM_SIZE 256                             // [ 256  byte	]
 #define RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_SECTOR_SIZE 4096                       // [ 4   Kbyte	]
 #define RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_BLOCK_SIZE  ((uint32_t)(64 * 1024))    // [ 64  Kbyte	]
-#define RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_BLOCK_ADDR (WD_NOR_SIZE / 2U) /* block erase from here (validation) */
 
 #define RTE_BLOCK_DEVICE_NOR_FLASH_PROGRAM_TIMEOUT      ((uint32_t)100000)    /* us */
 #define RTE_BLOCK_DEVICE_NOR_FLASH_ERASE_SECTOR_TIMEOUT ((uint32_t)600000)    /* us */

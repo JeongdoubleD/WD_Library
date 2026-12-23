@@ -726,7 +726,7 @@ int wd_print_function(uint32_t control, wd_printx_t printx_func, const char *fmt
 #if 1 /// printd *************************************************************{
 /* console level before the Environment is applied : without an initial value every leveled message
  * (boot logo, init logs) was dropped (2.0.1, request #5 / #6) */
-int wd_print_level = WD_CONF_CONSOLE_LEVEL_DEFAULT;
+int32_t wd_print_level = WD_CONF_CONSOLE_LEVEL_DEFAULT;
 #if (RTE_RTOS)
 uint32_t wd_print_owner = 0;
 #endif

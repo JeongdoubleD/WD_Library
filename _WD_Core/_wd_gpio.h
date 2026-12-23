@@ -16,7 +16,7 @@
 
 typedef uint32_t wd_gpio_port_t;
 typedef GPIO_TypeDef *wd_gpio_st_port_t;
-typedef unsigned int wd_gpio_st_pin_t;
+typedef uint32_t wd_gpio_st_pin_t;
 typedef uint32_t wd_gpio_altf_t;
 
 typedef enum {

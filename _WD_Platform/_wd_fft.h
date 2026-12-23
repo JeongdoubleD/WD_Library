@@ -30,7 +30,7 @@ extern double wd_fft_fft_imaginary[WD_FFT_SIZE / 2];
 extern wd_fft_complex_t wd_fft_fft_complexs[WD_FFT_SIZE];
 /* ------------------------------------------------------------------------ 노출 변수 및 노출 함수 선언 (Global Function) */
 extern void wd_pf_fft_init(void);
-extern int wd_pf_fft_calc(int _size, double _input[]);
+extern int32_t wd_pf_fft_calc(int32_t _size, double _input[]);
 
 
 #endif //#if 1 	// 토글

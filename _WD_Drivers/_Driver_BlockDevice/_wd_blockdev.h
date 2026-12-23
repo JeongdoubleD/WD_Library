@@ -134,7 +134,6 @@ typedef struct {
     uint32_t Program_Size;
     uint32_t Erase_Sector_Size;
     uint32_t Erase_Block_Size;
-    uint32_t Erase_Block_Addr;
 
     uint32_t Program_TimeOut;      // [us]
     uint32_t Erase_Sector_TimeOut; // [us]

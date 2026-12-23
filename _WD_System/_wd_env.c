@@ -132,11 +132,11 @@ void wd_env_print(wd_env_t *env, char *title) {
     WD_PRINT(WD_MSG_INFO_CRLF, "Platform             : %s", env->Platform);
     WD_PRINT(WD_MSG_INFO_CRLF, "Version              : %s", env->Version);
     WD_PRINT(WD_MSG_INFO_CRLF, "Console Level        : %d",
-             (env->Console_Level == WD_CONSOLE_LEVEL_MOTORMOUTH) ? 8 : env->Console_Level);
+             (env->Console_Level == WD_CONSOLE_LEVEL_MOTORMOUTH) ? 8 : (int)env->Console_Level);
     WD_PRINT(WD_MSG_INFO_CRLF, "Packet Dump TCP App  : %d", env->Net_Debug.Packet_Analyzer_TCP_App);
     WD_PRINT(WD_MSG_INFO_CRLF, "Packet Dump TCP Debug: %d",
              env->Net_Debug.Packet_Analyzer_TCP_Debug);
-    WD_PRINT(WD_MSG_INFO_CRLF, "firmware_update_flag : %d", env->firmware_update_flag);
+    WD_PRINT(WD_MSG_INFO_CRLF, "firmware_update_flag : %d", (int)env->firmware_update_flag);
     WD_PRINT(WD_MSG_INFO_CRLF, "digipot_rdac         : %u", env->digipot_rdac);
     wd_env_print_user(env);
 }

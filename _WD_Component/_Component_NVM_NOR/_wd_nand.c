@@ -113,7 +113,6 @@ static wd_blockdev_instance_resources_t Block_Device_NAND_Flash_Resources = {
             .Program_Size = RTE_BLOCK_DEVICE_NAND_FLASH_PROGRAM_SIZE,
             .Erase_Sector_Size = RTE_BLOCK_DEVICE_NAND_FLASH_ERASE_SECTOR_SIZE,
             .Erase_Block_Size = RTE_BLOCK_DEVICE_NAND_FLASH_ERASE_BLOCK_SIZE,
-            .Erase_Block_Addr = RTE_BLOCK_DEVICE_NAND_FLASH_ERASE_BLOCK_ADDR,
             .Program_TimeOut = RTE_BLOCK_DEVICE_NAND_FLASH_PROGRAM_TIMEOUT,
             .Erase_Sector_TimeOut = RTE_BLOCK_DEVICE_NAND_FLASH_ERASE_SECTOR_TIMEOUT,
             .Erase_Block_TimeOut = RTE_BLOCK_DEVICE_NAND_FLASH_ERASE_BLOCK_TIMEOUT,
